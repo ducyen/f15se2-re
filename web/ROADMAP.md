@@ -52,7 +52,8 @@ audio_setEnginePitch) go to `src/audio/audio.ts`.
 - [ ] Optional: the original PC speaker / AdLib / Tandy effects by porting the sound drivers (NSOUND/ASOUND/TSOUND), and START's intro tune.
 
 ## M6: Polish and release
-- [ ] Rendering issues: sky bands curve in external views; sort order in the F7 view.
+- [x] Sky bands are straight lines parallel to the horizon (they curved with the view angle).
+- [ ] Sort order in the F7 view (not reproduced in the latest screenshots; needs a side-by-side with the DOS build).
 - [x] Gamepad (flight and menus). Touch controls and key remapping are still open.
 - [x] Settings and the pilot roster saved in localStorage.
 - [x] Static build with the folder picker; GitHub Pages workflow (`.github/workflows/web-pages.yml`).

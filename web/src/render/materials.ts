@@ -214,10 +214,14 @@ vec3 pal(int i) { return texelFetch(uPalette, ivec2(i & 255, 0), 0).rgb; }
 void main() {
     vec2 ndc = (floor((vNdc * 0.5 + 0.5) * uResolution) + 0.5) / uResolution * 2.0 - 1.0;
     vec4 v = uInvProj * vec4(ndc, 1.0, 1.0);
-    vec3 dir = normalize((uCamWorld * vec4(v.xyz / v.w, 0.0)).xyz);
-    float horiz = length(dir.xz);
-    float t = dir.y / max(horiz, 1e-6);       // tangent of elevation
-    float off = t * 256.0;                     // pixel offset from the horizon (320x200 scale)
+    vec3 p = v.xyz / v.w;
+    vec3 r = p / -p.z;                         // view ray on the image plane z = -1
+    // World up in camera space. The horizon is the straight line u.r = 0 on the
+    // image plane; like the original, the bands are parallel to it, at a distance
+    // measured across the screen (not by elevation angle, which bends them).
+    vec3 u = vec3(uCamWorld[0].y, uCamWorld[1].y, uCamWorld[2].y);
+    float dist = dot(u, r) / max(length(u.xy), 1e-6);
+    float off = dist * 256.0;                  // pixel offset from the horizon (320x200 scale)
     int idx;
     if (uBanded < 0.5) {
         idx = off >= 0.0 ? int(uSkyIndex) : int(uGroundIndex);
