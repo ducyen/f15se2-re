@@ -1,0 +1,56 @@
+name: Web port
+
+# Typechecks, tests and builds the TypeScript port in web/, and publishes it to
+# GitHub Pages from main. The site contains no MicroProse data: players pick
+# their own game folder in the browser. (The headless tests that need the game
+# files skip themselves here.) Pages must be enabled with "GitHub Actions" as
+# the source in the repository settings.
+
+on:
+  push:
+    branches: [main, web-port]
+    paths: ['web/**', '.github/workflows/web-pages.yml']
+  pull_request:
+    paths: ['web/**', '.github/workflows/web-pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: web-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

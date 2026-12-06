@@ -1,9 +1,11 @@
 # F-15 Strike Eagle II — web port
 
-A TypeScript/three.js port of the `egame` flight part of the f15se2-re reconstruction.
-The flight model, terrain enumeration, LOD selection, culling and painter's-order
-sorting follow the C sources; rendering is done on the GPU at a configurable
-multiple of 320x200.
+A TypeScript/three.js port of the f15se2-re reconstruction: the whole game loop
+of f15.com, START (pilot roster, menus, briefing), EGAME (the flight) and END
+(debriefing, awards). The C sources are translated to TypeScript by
+`tools/c2ts.ts` (code) and `tools/cgen.ts` (data segments), then fixed by hand;
+the 3D views EGAME records are drawn by three.js at a configurable multiple of
+320x200, and its 2D pages are composited on top. See [ROADMAP.md](ROADMAP.md).
 
 ## Game data
 
@@ -20,19 +22,22 @@ No MicroProse data is included. You need your own copy of F-15 Strike Eagle II.
 ```sh
 npm install
 npm run dev        # http://localhost:5173
-npm test           # flight-model tests
+npm test           # headless runs of START, EGAME and END on your game files
 npm run build      # static site in dist/
 ```
 
-## Status
+## Deploying
 
-Implemented: theaters, 3D world and objects from the original files, sky and
-haze, day and night, detail levels, the flight model, takeoff and landing checks,
-crashes, cockpit and external views, a simplified HUD, keyboard and gamepad
-input, and engine sound.
+`.github/workflows/web-pages.yml` tests and builds the site, and publishes
+`dist/` to GitHub Pages from `main` (enable Pages with "GitHub Actions" as the
+source). The site contains no game data.
 
-Not yet implemented: weapons, enemies and AI, the original HUD and MFDs, the tac
-map, the mission menu, briefing and debrief, and the original sound driver.
+## Controls
+
+The original keys (see the Controls section on the start screen), plus a
+gamepad: left stick flies, A missile, B gun, X chaff, Y flare, LB/RB throttle,
+Back view, Start pause; in the menus the stick or d-pad moves and A selects.
+Settings and the pilot roster are kept in localStorage.
 
 ## Credits
 

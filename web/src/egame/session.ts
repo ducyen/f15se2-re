@@ -22,6 +22,7 @@ import { gameMainLoopStep } from './egsys';
 import { egAdvanceFrameTick } from './egtick';
 import { host, type Scene3D } from './host';
 import { Keyboard } from './keyboard';
+import { gamepad } from '../input/gamepad';
 import { buildWorldShapes } from './world3d';
 
 export interface SessionOptions {
@@ -218,6 +219,7 @@ export class Session {
         const need = Math.max(1, D.g_frameSyncWait);
         if (this.ticksSinceFrame < need) return;
         this.ticksSinceFrame = Math.min(this.ticksSinceFrame - need, need);
+        gamepad.pollFlight();
         const more = gameMainLoopStep();
         this.renderScenes();
         this.present();

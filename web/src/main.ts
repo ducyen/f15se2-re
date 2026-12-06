@@ -32,6 +32,25 @@ host.onFileSaved = (name, data) => {
     localStorage.setItem(SAVE_PREFIX + name, btoa(String.fromCharCode(...data)));
 };
 
+/** The menu settings are remembered between visits. */
+const SETTINGS_KEY = 'f15se2.settings';
+const SETTINGS = ['theater', 'difficulty', 'res', 'detail'];
+function restoreSettings() {
+    let saved: Record<string, string> = {};
+    try {
+        saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+    } catch { /* ignore */ }
+    for (const id of SETTINGS) {
+        const el = $<HTMLSelectElement>(id);
+        if (saved[id] !== undefined && [...el.options].some(o => o.value === saved[id])) el.value = saved[id];
+    }
+}
+for (const id of SETTINGS) {
+    $<HTMLSelectElement>(id).addEventListener('change', () => {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.fromEntries(SETTINGS.map(k => [k, $<HTMLSelectElement>(k).value]))));
+    });
+}
+
 let files: GameFiles | null = null;
 const audio = new GameAudio();
 host.audio = audio;
@@ -56,6 +75,7 @@ function useFiles(f: GameFiles) {
     $('pick-label').hidden = true;
     theaterSel.innerHTML = theaters.map(t => `<option value="${t.index}">${t.name}</option>`).join('');
     theaterSel.value = String(theaters.find(t => t.index === 3)?.index ?? theaters[0].index);
+    restoreSettings();
     setup.hidden = false;
 }
 

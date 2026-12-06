@@ -53,7 +53,7 @@ audio_setEnginePitch) go to `src/audio/audio.ts`.
 
 ## M6: Polish and release
 - [ ] Rendering issues: sky bands curve in external views; sort order in the F7 view.
-- [ ] Gamepad, touch controls for mobile, and key remapping.
-- [ ] Settings and progress saved in localStorage.
-- [ ] Deploy as a static site (GitHub Pages) using the folder picker.
+- [x] Gamepad (flight and menus). Touch controls and key remapping are still open.
+- [x] Settings and the pilot roster saved in localStorage.
+- [x] Static build with the folder picker; GitHub Pages workflow (`.github/workflows/web-pages.yml`).
 - [ ] Parity tests: flight traces from the C build compared against the TS port.

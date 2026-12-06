@@ -3,6 +3,7 @@
  * plain 320x200 pictures with a 256-colour palette.
  */
 import { gfx, H, W } from '../c/gfx';
+import { gamepad } from '../input/gamepad';
 
 export class PageScreen {
     private readonly ctx: CanvasRenderingContext2D;
@@ -19,6 +20,7 @@ export class PageScreen {
     show() {
         this.canvas.hidden = false;
         const frame = () => {
+            gamepad.pollMenu();
             this.draw();
             this.raf = requestAnimationFrame(frame);
         };
