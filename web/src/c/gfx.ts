@@ -70,6 +70,15 @@ export class Gfx {
         }
     }
 
+    /** More pages (DOS buffers the programs allocate are pages here). */
+    ensurePages(n: number) {
+        while (this.pages.length < n) {
+            this.pages.push(new Uint8Array(PAGE_SIZE));
+            this.layers.push(new Uint8Array(PAGE_SIZE).fill(LAYER_PAGE));
+            this.insets.push(null);
+        }
+    }
+
     private get page(): Uint8Array {
         return this.pages[this.curPage];
     }

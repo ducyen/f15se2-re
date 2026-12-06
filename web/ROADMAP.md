@@ -31,11 +31,17 @@ without rendering.
 - [x] Headless tools: `tests/scenario.ts` (scripted keys), `tests/fuzz-headless.ts` (random input), `?seed=` in the browser.
 - [ ] Compare the F-15's rear (dark polygon behind the nozzles) with the DOS build.
 
-## M4: Mission flow (START.EXE / END.EXE)
-- [ ] Pilot roster and hall of fame, stored in localStorage.
-- [ ] Theater and difficulty selection; the arm and loadout screen.
-- [ ] Briefing with a map (PIC screens, 640x480 pictures).
-- [ ] Debrief: flight path playback, scoring, promotions and medals.
+## M4: Mission flow (START.EXE / END.EXE) (done)
+START and END are translated like EGAME, with c2ts in async mode: their blocking
+key polls and timer waits yield one 60 Hz tick each (`src/start/stext.ts`), and
+their screens are page 0 drawn on a 2D canvas. PLAY runs START, EGAME and END in
+a loop as f15.com does.
+- [x] Splash screens, pilot roster and hall of fame; the roster file is saved in localStorage.
+- [x] Difficulty and theater menus with the pointer arm; "Repeat last mission"; briefing.
+- [x] Debrief: mission map, flight path replay, mission events and scores.
+- [ ] Promotions, medals, desk job and death screens: translated, not yet seen in a playtest.
+- [x] Headless tests of START's menus and END's debrief (`tests/start.test.ts`, `tests/debrief.test.ts`).
+- [ ] The 640x480 title picture (EGA switch path) and scenario disks ("Other Areas") are not supported.
 
 ## M5: Sound
 - [ ] Map every `makeSound` and `playVoiceCue` id to an effect: missile launch, gun, explosions, lock tone, warnings, gear, landing.

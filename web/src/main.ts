@@ -5,6 +5,7 @@ import { Keyboard } from './egame/keyboard';
 import { Session } from './egame/session';
 import { stHost } from './start/stext';
 import { runStart } from './start/stmain';
+import { EXIT_DEBRIEF, runEnd } from './end/enmain';
 import { PageScreen } from './ui/pageScreen';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -82,7 +83,20 @@ $('fly').addEventListener('click', () => {
     }
 });
 
-/** f15.com: START, EGAME (and END, once ported) in a loop until a program quits. */
+/** START or END on the 2D screen with the keyboard feeding the BIOS key queue. */
+async function runMenuProgram(keyboard: Keyboard, run: () => Promise<number>): Promise<number> {
+    host.keyQueue.length = 0;
+    keyboard.attach(window);
+    screen2d.show();
+    try {
+        return await run();
+    } finally {
+        keyboard.detach(window);
+        screen2d.hide();
+    }
+}
+
+/** f15.com: START, EGAME and END in a loop until one of them quits. */
 async function playGame(f: GameFiles) {
     menu.hidden = true;
     host.files = f;
@@ -95,21 +109,15 @@ async function playGame(f: GameFiles) {
     let needSplash = true;
     try {
         for (;;) {
-            host.keyQueue.length = 0;
-            keyboard.attach(window);
-            screen2d.show();
-            try {
-                await runStart(needSplash);
-            } finally {
-                keyboard.detach(window);
-                screen2d.hide();
-            }
+            const splash = needSplash;
+            if ((await runMenuProgram(keyboard, () => runStart(splash))) !== 12) break;
             needSplash = false;
             const code = await new Promise<number>(resolve => {
                 session = new Session(canvas, f, { resolutionScale: Number($<HTMLSelectElement>('res').value) }, resolve);
             });
             session = null;
             if (code === 0) break;
+            if ((await runMenuProgram(keyboard, runEnd)) !== EXIT_DEBRIEF) break;
         }
         status.textContent = 'Game over.';
     } catch (err) {

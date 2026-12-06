@@ -15,7 +15,7 @@ import { askRepeatMission, checkDiskA, clearKeybuf, missionDecode, missionSelect
 import { pilotSelect } from './stpilot';
 import { allocBuffer } from './stalloc';
 import { seedRandom } from './strand';
-import { getch, gfx_getBufSize, gfx_setDac, misc_checkKeyBuf, misc_getKey, openShowPic, stHost, waitTick } from './stext';
+import { getch, gfx_getBufSize, gfx_setDac, misc_checkKeyBuf, misc_getKey, openShowPic, startTimerTick, stHost, waitTick } from './stext';
 
 const NUM_THEATERS = 4;
 const MAX_DIFFICULTY = 3;
@@ -34,11 +34,12 @@ export function reloadDataSegment() {
 
 /**
  * Run START once. `needSplash` is f15.com's first-run flag (the MicroProse
- * logo and title screens). Resolves when START exits to EGAME.
+ * logo and title screens). Resolves to the exit code: 12 to run EGAME, 0 to quit.
  */
-export async function runStart(needSplash: boolean): Promise<void> {
+export async function runStart(needSplash: boolean): Promise<number> {
     reloadDataSegment();
     setNearSegment(mem.buf);
+    stHost.onTick = startTimerTick;
     const g = comm.gameData, c = comm.commData;
     try {
         // initGraphics (without the mode set through the f15.com low-memory flag)
@@ -108,9 +109,9 @@ export async function runStart(needSplash: boolean): Promise<void> {
         clearRect(D.bufPtr, 0, 0, 319, 199);
     } catch (e) {
         if (!(e instanceof ExitSignal)) throw e;
-        if (e.code !== 12) throw e;
+        return e.code;
     }
-    await waitTick();
+    return 12;
 }
 
 /** The end of START's main(): the f15.spr sprite page and the world exported to COMM. */

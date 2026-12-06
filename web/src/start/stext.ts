@@ -11,7 +11,7 @@ import { type CPtr, cstr, memset, poke_i16, strcat, strcmp as cStrcmp, strcpy, s
 import { gfx, pageSeg, PAGE_SIZE, LAYER_PAGE } from '../c/gfx';
 import { EGA_PALETTES } from '../data/tables.generated';
 import { buildPalette } from '../render/palette';
-import { fclose, fopen, fileData, gfx_drawString, ExitSignal } from '../egame/egext';
+import { fclose, fopen, fileData, gfx_blitSpriteClipped, gfx_drawString, ExitSignal } from '../egame/egext';
 import { host } from '../egame/host';
 import { decodePic } from '../data/pic';
 import { D } from './stdata.generated';
@@ -28,13 +28,20 @@ export const stHost = {
     /** RGBA palette the presenter shows page 0 with. */
     palette: buildPalette(false, 2),
     /** Ticks waited so far (for tests and the presenter). */
-    ticks: 0
+    ticks: 0,
+    /** The running program's timer interrupt (increaseTimerCounters). */
+    onTick: () => {}
 };
 
 /** One timer tick: what the original's timer ISR (increaseTimerCounters) does. */
 export async function waitTick(): Promise<void> {
     await stHost.sleep();
     stHost.ticks++;
+    stHost.onTick();
+}
+
+/** START's timer interrupt. */
+export function startTimerTick() {
     D.timerCounter = (D.timerCounter + 1) & 0xffff;
     D.timerCounter2 = (D.timerCounter2 + 1) & 0xffff;
     D.timerCounter3 = (D.timerCounter3 + 1) & 0xffff;
@@ -59,6 +66,10 @@ export const putch = noop;
 export const dos_printstring = (s: CPtr) => console.warn('[start]', cstr(s));
 /** DOS memory allocation: the only buffer START allocates is the menu sprite sheet. */
 export const dos_alloc = (_paragraphs: number) => pageSeg(3);
+/** gfx_blitSprite on a SpriteParams pointer (END keeps them as near pointers). */
+export function blitSpritePtr(p: CPtr) {
+    gfx_blitSpriteClipped(p);
+}
 
 // ---------------------------------------------------------------- keyboard, joystick, interrupts
 /** 0 when a key is waiting, 0xFFFF otherwise. Each poll is one timer tick. */
@@ -144,7 +155,7 @@ export const openFileWrapper = (name: CPtr, _mode: number) => {
     return h;
 };
 export const closeFileWrapper = (h: number) => fclose(h);
-function picToPage(h: number, page: number) {
+export function picToPage(h: number, page: number) {
     const data = fileData(h);
     if (!data) return;
     const img = decodePic(data);

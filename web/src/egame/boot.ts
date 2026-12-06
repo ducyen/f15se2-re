@@ -15,6 +15,8 @@ import { D, mem as egMem } from './egdata.generated';
 import { setupInstrumentLayoutFar } from './egext';
 import { setInt9Handler } from './eginput';
 import { drawCockpit } from './egmain';
+import { moveDataFar } from './egframe';
+import { restoreInt9Handler } from './eginput';
 import { gameMainLoopStep } from './egsys';
 import { egAdvanceFrameTick } from './egtick';
 import { host } from './host';
@@ -72,6 +74,9 @@ export function startEgame(files: GameFiles) {
     if (!egInitial) egInitial = u8.slice();
     else u8.set(egInitial);
     setNearSegment(egMem.buf);
+    // video memory START or END left behind; page 2 holds the f15.spr sprite sheet
+    for (let i = 0; i < gfx.pages.length; i++) if (i !== 2) gfx.clearPage(i);
+    gfx.blitOffset = 0;
     D.hercFlag = 0;
     D.gfxModeUnset = 0;
     D.joyAxes[0] = D.joyAxes[1] = 0x80;
@@ -80,6 +85,13 @@ export function startEgame(files: GameFiles) {
     setupInstrumentLayoutFar();
     drawCockpit();
     setInt9Handler();
+}
+
+/** The end of runGameSession: the flight recording and world state go back to COMM for END. */
+export function finishEgame() {
+    setNearSegment(egMem.buf);
+    moveDataFar();
+    restoreInt9Handler();
 }
 
 /** The timer interrupt rate: advanceFrameTick runs once per VGA retrace. */

@@ -16,7 +16,7 @@ const steps = (process.argv[2] ?? '').split(/\s+/).filter(Boolean);
 const theater = THEATERS.find(t => t.index === Number(process.argv[3] ?? 3))!;
 const seed = Number(process.argv[4] ?? 1234);
 const files = (await loadGameFiles())!;
-bootMission(files, { theater, difficulty: 1, detail: 2, seed });
+bootMission(files, { theater, difficulty: Number(process.env.DIFF ?? 1), detail: 2, seed });
 let frame = 0;
 const ARROW: Record<string, number> = { up: 0x48, down: 0x50, left: 0x4b, right: 0x4d };
 let ticks = 0;

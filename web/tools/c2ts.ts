@@ -676,7 +676,7 @@ class FnEmitter {
             return `${this.ex(f.base)}[${f.idx}]`;
         }
         const pt = pointee(at);
-        if (pt && pt.k === 'struct') return `__c2ts_structidx(${this.ex(e.a)}, ${this.ex(e.i)})`;
+        if (pt && pt.k === 'struct') return usedStructs.add(pt.name), `at(${pt.name}, ptrAdd(${this.ex(e.a)}, (${this.ex(e.i)}) * ${tySize(pt)}))`;
         const p = primOf(pt);
         if (p) return `peek_${p}(${this.ex(e.a)}, ${this.scaled(e.i, pt!)})`;
         return `__c2ts_index(${this.ex(e.a)}, ${this.ex(e.i)})`;
@@ -1157,6 +1157,8 @@ function main() {
     for (const g of gl) if (!globals.has(g.name) || g.init !== undefined) globals.set(g.name, g.type);
     void defines;
     const typedefs = new Map<string, Ty>();
+    // typedef names of structs (typedef struct { ... } Name;) registered by parseHeader
+    for (const [n, def] of structs) if (def.name === n && /^[A-Z]/.test(n)) typedefs.set(n, { k: 'struct', name: n });
     for (const h of headers) prototypes(h, typedefs);
 
     const units = codeFiles.map(f => parseUnit(f, typedefs));

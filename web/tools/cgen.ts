@@ -298,6 +298,10 @@ export class Parser {
             if (this.is('int') && (t.v === 'short' || t.v === 'long')) this.next();
         } else if (unsigned || signed) {
             ty = { k: 'prim', p: unsigned ? 'u16' : 'i16' };
+        } else if (structs.has(t.v)) {
+            // a typedef name of a struct
+            this.next();
+            ty = { k: 'struct', name: structs.get(t.v)!.name || t.v };
         } else {
             this.i = save;
             return null;
@@ -377,11 +381,34 @@ export function parseHeader(src: string) {
             p.eat(';');
             continue;
         }
+        // typedef struct { ... } Name;
+        if (p.is('typedef') && (p.is('struct', 1) || p.is('union', 1)) && p.is('{', 2)) {
+            p.next();
+            const isUnion = p.is('union');
+            p.next();
+            const at = p.i;
+            p.structBody('', isUnion);
+            const name = p.peek().v;
+            p.i = at;
+            structs.set(name, { ...p.structBody(name, isUnion), name });
+            p.next();
+            p.eat(';');
+            continue;
+        }
+        // typedef uint16 Name;  (an alias of a primitive type)
+        if (p.is('typedef') && PRIMS[p.peek(1).v] && p.peek(2).t === 'id' && p.is(';', 3)) {
+            PRIMS[p.peek(2).v] = PRIMS[p.peek(1).v];
+            p.next(); p.next(); p.next(); p.next();
+            continue;
+        }
         if ((p.is('struct') || p.is('union')) && p.peek(1).t === 'id' && p.is('{', 2)) {
             const isUnion = p.is('union');
             p.next();
             const name = p.next().v;
-            structs.set(name, p.structBody(name, isUnion));
+            const def = p.structBody(name, isUnion);
+            structs.set(name, def);
+            // typedef struct Name { ... } Alias;
+            if (p.peek().t === 'id') structs.set(p.next().v, def);
             p.eat(';');
             continue;
         }

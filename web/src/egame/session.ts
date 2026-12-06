@@ -13,7 +13,7 @@ import { buildPalette } from '../render/palette';
 import type { ShapeLibrary } from '../render/shapeLibrary';
 import { WorldRenderer, type RelativeObject, type RenderSettings, type ViewState } from '../render/worldRenderer';
 import { TerrainGrid } from '../world/terrain';
-import { bootMission, startEgame, TICK_HZ, type MissionOptions } from './boot';
+import { bootMission, finishEgame, startEgame, TICK_HZ, type MissionOptions } from './boot';
 import { lookupTileEntry } from './eg3dmap';
 import { D } from './egdata.generated';
 import { ExitSignal } from './egext';
@@ -226,6 +226,7 @@ export class Session {
 
     private finish(code: number) {
         if (!this.running) return;
+        finishEgame();
         this.dispose();
         this.onEnd(code);
     }
