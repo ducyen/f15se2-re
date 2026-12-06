@@ -2,7 +2,7 @@
 /* eslint-disable */
 import { D, ADDR, mem, at, TerrainTile } from './stdata.generated';
 import { comm } from '../egame/comm';
-import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
+import { cstr, i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { doNothing2, fclose, fopen, fread, getch, mystrcpy, nearmemset } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
@@ -89,7 +89,7 @@ export function parseGrid(): void {
 
 export function showMsgWaitKey(msg: any = 0): number {
     doNothing2(msg, 0, 96, 0xf);
-    return i16(getch());
+    throw new Error("START: " + cstr(msg)); // showMsgWaitKey: a fatal file error in the original
 }
 
 export function replaceExtension(path: any = 0, source: any = 0): void {

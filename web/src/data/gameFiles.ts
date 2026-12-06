@@ -11,7 +11,7 @@ export class GameFiles {
             const res = await fetch('gamedata/');
             if (!res.ok) return null;
             const names = (await res.json()) as string[];
-            const wanted = names.filter(n => /\.(3d3|3dt|3dg|wld|pic|spr|bin|tav|cps)$/i.test(n));
+            const wanted = names.filter(n => /\.(3d3|3dt|3dg|wld|pic|spr|bin|tav|cps)$/i.test(n) || /^hallfame$/i.test(n));
             const entries = await Promise.all(
                 wanted.map(async n => {
                     const r = await fetch(`gamedata/${encodeURIComponent(n)}`);
@@ -33,6 +33,11 @@ export class GameFiles {
 
     has(name: string): boolean {
         return this.files.has(name.toUpperCase());
+    }
+
+    /** Replace or add a file (files the game writes: the roster, the debrief data). */
+    set(name: string, data: Uint8Array) {
+        this.files.set(name.toUpperCase(), data);
     }
 
     get(name: string): Uint8Array {

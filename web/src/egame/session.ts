@@ -7,12 +7,13 @@
 import * as THREE from 'three';
 import { gfx, H, W } from '../c/gfx';
 import { parse3DG, parse3DT } from '../data/formats';
-import type { GameFiles } from '../data/gameFiles';
+import { THEATERS, type GameFiles } from '../data/gameFiles';
+import { comm } from './comm';
 import { buildPalette } from '../render/palette';
 import type { ShapeLibrary } from '../render/shapeLibrary';
 import { WorldRenderer, type RelativeObject, type RenderSettings, type ViewState } from '../render/worldRenderer';
 import { TerrainGrid } from '../world/terrain';
-import { bootMission, TICK_HZ, type MissionOptions } from './boot';
+import { bootMission, startEgame, TICK_HZ, type MissionOptions } from './boot';
 import { lookupTileEntry } from './eg3dmap';
 import { D } from './egdata.generated';
 import { ExitSignal } from './egext';
@@ -23,8 +24,10 @@ import { host, type Scene3D } from './host';
 import { Keyboard } from './keyboard';
 import { buildWorldShapes } from './world3d';
 
-export interface SessionOptions extends MissionOptions {
+export interface SessionOptions {
     resolutionScale: number;
+    /** Quick mission: generate one without the START menus. Without it, COMM already holds what START left. */
+    mission?: MissionOptions;
 }
 
 
@@ -133,8 +136,9 @@ export class Session {
 
     /** START (mission generation) then EGAME's main() up to its game loop. */
     private boot() {
-        const t = this.options.theater;
-        bootMission(this.files, this.options);
+        if (this.options.mission) bootMission(this.files, this.options.mission);
+        else startEgame(this.files);
+        const t = THEATERS.find(x => x.index === comm.gameData.theater) ?? THEATERS[0];
         this.lib = buildWorldShapes();
         const terrain = new TerrainGrid(parse3DG(this.files.get(t.region + ".3DG")), parse3DT(this.files.get(t.region + ".3DT")), t.index);
         this.world = new WorldRenderer(this.lib, terrain, this.resolution);

@@ -146,7 +146,7 @@ export const enums = new Map<string, number>();
 
 export const PRIMS: Record<string, Prim> = {
     int8: 'i8', uint8: 'u8', char: 'i8', int16: 'i16', uint16: 'u16', int32: 'i32', uint32: 'u32',
-    int: 'i16', short: 'i16', long: 'i32', ViewMode: 'i16', size_t: 'u16', FILE: 'u16'
+    int: 'i16', short: 'i16', long: 'i32', ViewMode: 'i16', size_t: 'u16', FILE: 'u16', bool: 'i16'
 };
 const PRIM_SIZE: Record<Prim, number> = { i8: 1, u8: 1, i16: 2, u16: 2, i32: 4, u32: 4 };
 

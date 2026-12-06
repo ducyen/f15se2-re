@@ -8,7 +8,8 @@ import { setNearSegment, srand } from '../c/cstd';
 import { gfx, pageSeg } from '../c/gfx';
 import type { GameFiles, Theater } from '../data/gameFiles';
 import { D as SD, mem as stMem } from '../start/stdata.generated';
-import { exportWorldToComm, missionGenerate } from '../start/stgen';
+import { missionGenerate } from '../start/stgen';
+import { finishStart, reloadDataSegment } from '../start/stmain';
 import { comm, COMM_SIZE } from './comm';
 import { D, mem as egMem } from './egdata.generated';
 import { setupInstrumentLayoutFar } from './egext';
@@ -49,25 +50,32 @@ export function bootMission(files: GameFiles, o: MissionOptions) {
     c.setupMono = 0;
     c.gfxModeNum = 3;
     c.setupDetail = o.detail;
+    reloadDataSegment();
     setNearSegment(stMem.buf);
     SD.missionPick = -1;
     srand(g.rand);
     missionGenerate();
-    // f15.spr: the sprite sheet page egame finds through commData->gfxInitResult
-    host.loadPicToPage(files.get('F15.SPR'), 2);
-    exportWorldToComm('temp.wld');
-    c.setupDone = 3;
-    c.continueFlag = 0;
-    c.restartFlag = 0;
-    c.gfxModeChar = 0; // trainingFlag
-    c.gfxInitResult = pageSeg(2);
+    finishStart();
+    startEgame(files);
+}
 
-    // ---- EGAME main()
+let egInitial: Uint8Array | null = null;
+
+/** EGAME main() up to its game loop, on a freshly loaded data segment. COMM must hold the results of START. */
+export function startEgame(files: GameFiles) {
+    const t = comm.gameData.theater, c = comm.commData;
+    host.files = files;
+    host.keyQueue.length = 0;
+    host.waitingForKey = false;
+    host.scenes = [];
+    const u8 = new Uint8Array(egMem.buf);
+    if (!egInitial) egInitial = u8.slice();
+    else u8.set(egInitial);
     setNearSegment(egMem.buf);
     D.hercFlag = 0;
     D.gfxModeUnset = 0;
     D.joyAxes[0] = D.joyAxes[1] = 0x80;
-    host.fadeSteps = t.index < 2 ? 12 : 16;
+    host.fadeSteps = t < 2 ? 12 : 16;
     D.gfxBufPtr = c.gfxInitResult;
     setupInstrumentLayoutFar();
     drawCockpit();

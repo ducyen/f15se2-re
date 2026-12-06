@@ -471,6 +471,19 @@ class CParser extends Parser {
 const globals = new Map<string, Ty>();
 const generatedStructs = new Set<string>();
 const fns = new Map<string, FnSig>();
+/** Functions that block in the original (key and retrace waits) and everything that calls them: emitted async. */
+const asyncNames = new Set<string>();
+/** Every function name called anywhere inside an AST node. */
+function calledNames(node: unknown, out: Set<string>) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+        for (const n of node) calledNames(n, out);
+        return;
+    }
+    const o = node as { k?: string; fn?: { k: string; name?: string } };
+    if (o.k === 'call' && o.fn?.k === 'id' && o.fn.name) out.add(o.fn.name);
+    for (const v of Object.values(o)) if (v && typeof v === 'object') calledNames(v, out);
+}
 const usedStructs = new Set<string>();
 /** Variables outside the near data segment (egext X): their C types. */
 const XVARS: Record<string, Ty> = { g_world3dData: { k: 'arr', of: { k: 'prim', p: 'u8' }, n: 0x10000 } };
@@ -648,6 +661,7 @@ class FnEmitter {
                 void pt;
                 return this.ex(a);
             });
+            if (asyncNames.has(n)) return `(await ${this.idName(n, true)}(${args.join(', ')}))`;
             return `${this.idName(n, true)}(${args.join(', ')})`;
         }
         return `__c2ts_fnptr(${this.ex(e.fn)}, ${e.args.map(a => this.ex(a)).join(', ')})`;
@@ -1146,6 +1160,25 @@ function main() {
     for (const h of headers) prototypes(h, typedefs);
 
     const units = codeFiles.map(f => parseUnit(f, typedefs));
+    for (const n of (process.env.C2TS_ASYNC ?? '').split(',').filter(Boolean)) asyncNames.add(n);
+    if (asyncNames.size) {
+        const calls = new Map<string, Set<string>>();
+        for (const u of units) for (const fn of u.fns) {
+            const c = new Set<string>();
+            calledNames(fn.body, c);
+            calls.set(fn.sig.name, c);
+        }
+        for (let changed = true; changed;) {
+            changed = false;
+            for (const [name, c] of calls) {
+                if (asyncNames.has(name)) continue;
+                if ([...c].some(n => asyncNames.has(n))) {
+                    asyncNames.add(name);
+                    changed = true;
+                }
+            }
+        }
+    }
     for (const u of units) {
         const base = path.basename(u.file, '.c');
         const externs = new Set<string>(), imports = new Set<string>(), statics: string[] = [];
@@ -1172,7 +1205,8 @@ function main() {
             findBoxed(f.body, em.boxed);
             const params = f.sig.params.map(p => (p.name === '...rest' ? '...rest: any[]' : `${jsName(p.name)}: ${p.type.k === 'prim' ? 'number' : 'any'}${p.type.k === 'prim' ? ' = 0' : ' = 0'}`));
             const ret = f.sig.ret.k === 'void' ? 'void' : f.sig.ret.k === 'prim' ? 'number' : 'any';
-            em.emit(`export function ${f.sig.name}(${params.join(', ')}): ${ret} {`, 0);
+            if (asyncNames.has(f.sig.name)) em.emit(`export async function ${f.sig.name}(${params.join(', ')}): Promise<${ret}> {`, 0);
+            else em.emit(`export function ${f.sig.name}(${params.join(', ')}): ${ret} {`, 0);
             for (const p of f.sig.params) {
                 const pr = primOf(p.type);
                 if (pr && em.boxed.has(p.name)) em.emit(`const ${p.name}__ = new ${TA[pr]}([${jsName(p.name)}]);`, 1);

@@ -1,5 +1,11 @@
 import { GameFiles, REQUIRED_FILES, THEATERS, theaterAvailable } from './data/gameFiles';
+import { comm, COMM_SIZE } from './egame/comm';
+import { host } from './egame/host';
+import { Keyboard } from './egame/keyboard';
 import { Session } from './egame/session';
+import { stHost } from './start/stext';
+import { runStart } from './start/stmain';
+import { PageScreen } from './ui/pageScreen';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -8,6 +14,21 @@ const status = $('files-status');
 const setup = $('setup-section');
 const theaterSel = $<HTMLSelectElement>('theater');
 const canvas = $<HTMLCanvasElement>('screen');
+const screen2d = new PageScreen($<HTMLCanvasElement>('screen2d'), () => stHost.palette);
+
+/** Files the game writes (the pilot roster) are kept in localStorage. */
+const SAVE_PREFIX = 'f15se2.file.';
+function restoreSavedFiles(f: GameFiles) {
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)!;
+        if (!k.startsWith(SAVE_PREFIX)) continue;
+        const bin = atob(localStorage.getItem(k)!);
+        f.set(k.slice(SAVE_PREFIX.length), Uint8Array.from(bin, ch => ch.charCodeAt(0)));
+    }
+}
+host.onFileSaved = (name, data) => {
+    localStorage.setItem(SAVE_PREFIX + name, btoa(String.fromCharCode(...data)));
+};
 
 let files: GameFiles | null = null;
 let session: Session | null = null;
@@ -22,6 +43,7 @@ function useFiles(f: GameFiles) {
         return;
     }
     files = f;
+    restoreSavedFiles(f);
     status.textContent = 'Game files found.';
     $('pick-label').hidden = true;
     theaterSel.innerHTML = theaters.map(t => `<option value="${t.index}">${t.name}</option>`).join('');
@@ -40,12 +62,14 @@ $('fly').addEventListener('click', () => {
     menu.hidden = true;
     try {
         session = new Session(canvas, files, {
-            theater: t,
-            difficulty: Number($<HTMLSelectElement>('difficulty').value),
             resolutionScale: Number($<HTMLSelectElement>('res').value),
-            detail: Number($<HTMLSelectElement>('detail').value),
-            // ?seed=n replays a mission (gameData->rand)
-            seed: new URLSearchParams(location.search).has('seed') ? Number(new URLSearchParams(location.search).get('seed')) : undefined
+            mission: {
+                theater: t,
+                difficulty: Number($<HTMLSelectElement>('difficulty').value),
+                detail: Number($<HTMLSelectElement>('detail').value),
+                // ?seed=n replays a mission (gameData->rand)
+                seed: new URLSearchParams(location.search).has('seed') ? Number(new URLSearchParams(location.search).get('seed')) : undefined
+            }
         }, code => {
             session = null;
             menu.hidden = false;
@@ -56,6 +80,47 @@ $('fly').addEventListener('click', () => {
         menu.hidden = false;
         status.textContent = `Error: ${(err as Error).message}`;
     }
+});
+
+/** f15.com: START, EGAME (and END, once ported) in a loop until a program quits. */
+async function playGame(f: GameFiles) {
+    menu.hidden = true;
+    host.files = f;
+    // game_init(): COMM as f15.com and SU.EXE leave it
+    new Uint8Array(comm.mem.buf, 0, COMM_SIZE).fill(0);
+    comm.commData.setupDetail = Number($<HTMLSelectElement>('detail').value);
+    comm.commData.setupDone = 1;
+    comm.commData.gfxModeNum = 3;
+    const keyboard = new Keyboard(() => {});
+    let needSplash = true;
+    try {
+        for (;;) {
+            host.keyQueue.length = 0;
+            keyboard.attach(window);
+            screen2d.show();
+            try {
+                await runStart(needSplash);
+            } finally {
+                keyboard.detach(window);
+                screen2d.hide();
+            }
+            needSplash = false;
+            const code = await new Promise<number>(resolve => {
+                session = new Session(canvas, f, { resolutionScale: Number($<HTMLSelectElement>('res').value) }, resolve);
+            });
+            session = null;
+            if (code === 0) break;
+        }
+        status.textContent = 'Game over.';
+    } catch (err) {
+        console.error((err as Error).stack ?? err);
+        status.textContent = `Error: ${(err as Error).message}`;
+    }
+    menu.hidden = false;
+}
+
+$('play').addEventListener('click', () => {
+    if (files) void playGame(files);
 });
 
 void GameFiles.fromDevServer().then(f => {

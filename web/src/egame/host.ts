@@ -49,6 +49,8 @@ export interface Scene3D {
 
 class Host {
     files: GameFiles | null = null;
+    /** Called when the game writes a file (fclose of a file opened for writing). */
+    onFileSaved: ((name: string, data: Uint8Array) => void) | null = null;
     /** BIOS keyboard buffer: scancode << 8 | ascii. */
     readonly keyQueue: number[] = [];
     paletteDirty = true;

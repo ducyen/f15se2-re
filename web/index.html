@@ -9,6 +9,7 @@
 </head>
 <body>
     <canvas id="screen"></canvas>
+    <canvas id="screen2d" hidden></canvas>
     <div id="menu" class="panel">
         <h1>F-15 STRIKE EAGLE II</h1>
         <p class="sub">TypeScript port of the f15se2-re reconstruction</p>
@@ -23,6 +24,8 @@
         </section>
 
         <section id="setup-section" hidden>
+            <button id="play" class="button">PLAY</button>
+            <p class="note">The full game: pilot roster, theater and difficulty, briefing, mission. Or a quick mission:</p>
             <label>Theater <select id="theater"></select></label>
             <label>Difficulty <select id="difficulty">
                 <option value="0">Rookie</option>
@@ -42,7 +45,7 @@
                 <option value="1">1</option>
                 <option value="0">0 (low)</option>
             </select></label>
-            <button id="fly" class="button">FLY</button>
+            <button id="fly" class="button">QUICK MISSION</button>
         </section>
 
         <details>

@@ -1,4 +1,5 @@
 /** Small C runtime helpers used by the ported programs. */
+import type { Struct } from "./mem";
 
 export const i8 = (v: number): number => ((v & 0xff) ^ 0x80) - 0x80;
 export const u8 = (v: number): number => v & 0xff;
@@ -182,4 +183,9 @@ export function memset(dst: CPtr, v: number, n: number): CPtr {
 export function itoaBuf(v: number, buf: CPtr, radix: number): CPtr {
     const s = radix === 10 ? i16(v).toString(10) : u16(v).toString(radix);
     return strcpy(buf, s);
+}
+/** C struct assignment `*dst = *src` for generated struct accessors. */
+export function structAssign(dst: Struct, src: Struct): void {
+    const n = (dst.constructor as unknown as { SIZE: number }).SIZE;
+    new Uint8Array(dst.mem.buf, dst.o, n).set(new Uint8Array(src.mem.buf, src.o, n));
 }

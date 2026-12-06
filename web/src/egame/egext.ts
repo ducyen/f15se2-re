@@ -46,17 +46,27 @@ export class ExitSignal extends Error {
 }
 
 // ---------------------------------------------------------------- stdio on the game files
-interface OpenFile { data: Uint8Array; pos: number; }
+interface OpenFile { data: Uint8Array; pos: number; name?: string; out?: number[]; }
 const openFiles = new Map<number, OpenFile>();
 let nextHandle = 0x100;
-/** fopen: returns a non-zero handle or 0 (NULL). */
-export function fopen(name: CPtr, _mode: CPtr): number {
+/** fopen: returns a non-zero handle or 0 (NULL). Files opened for writing are kept in memory and saved on fclose. */
+export function fopen(name: CPtr, mode: CPtr): number {
     const n = cstr(name).toUpperCase();
-    if (!host.files?.has(n)) return 0;
+    const writing = /[wa]/.test(cstr(mode));
+    if (!writing && !host.files?.has(n)) return 0;
+    if (writing && !host.files) return 0;
     const h = nextHandle;
     nextHandle = nextHandle >= 0x7ff0 ? 0x100 : nextHandle + 2;
-    openFiles.set(h, { data: host.files.get(n), pos: 0 });
+    openFiles.set(h, writing ? { data: new Uint8Array(0), pos: 0, name: n, out: [] } : { data: host.files!.get(n), pos: 0 });
     return h;
+}
+export function fwrite(src: any, size: number, count: number, h: number): number {
+    const f = openFiles.get(h & 0xffff);
+    if (!f?.out) return 0;
+    const n = size * count;
+    const [b, o] = ptrBytes(src);
+    for (let i = 0; i < n; i++) f.out.push(b[o + i]);
+    return count;
 }
 export function fread(dst: any, size: number, count: number, h: number): number {
     const f = openFiles.get(h & 0xffff);
@@ -68,6 +78,12 @@ export function fread(dst: any, size: number, count: number, h: number): number 
     return Math.floor(n / Math.max(1, size));
 }
 export function fclose(h: number) {
+    const f = openFiles.get(h & 0xffff);
+    if (f?.out && f.name && host.files) {
+        const data = new Uint8Array(f.out);
+        host.files.set(f.name, data);
+        host.onFileSaved?.(f.name, data);
+    }
     openFiles.delete(h & 0xffff);
     return 0;
 }

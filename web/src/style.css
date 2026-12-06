@@ -98,3 +98,17 @@ td:first-child {
     color: #ff5;
     white-space: nowrap;
 }
+
+/* START / END screens: page 0 scaled to 4:3 */
+#screen2d {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(100vw, 133.333vh);
+    height: min(75vw, 100vh);
+    transform: translate(-50%, -50%);
+    image-rendering: pixelated;
+}
+#screen2d[hidden] {
+    display: none;
+}
