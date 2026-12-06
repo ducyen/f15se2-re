@@ -52,9 +52,11 @@ export class Gfx {
     displayPage = 1;
     fillColor = 0;
     blitOffset = 0;
-    /** Frames of red screen flash requested by gfx_setDacAnimCount (damage). */
+    /** Screen-shake countdown set by gfx_setDacAnimCount (hits, crashes), in timer ticks. */
     dacAnimCount = 0;
-    dacPhase = 0;
+    /** CRTC start-address jitter of the screen shake: the picture moves left by 4 px per unit. */
+    shake = 0;
+    dacPhase = 0x4d2;
     /** Active fire-colour from gfx_dacCycle (palette index whose RGB is copied to 0x8d+0x10k). */
     fireColor = 0x0c;
     /** Inset 3D camera requested for each page (drawn by the host after the 2D pass). */
@@ -400,6 +402,10 @@ export class Gfx {
         const IDX = [0x0c, 0x04, 0x0c, 0x0e];
         this.dacPhase = (this.dacPhase * 5 + 1) & 0xffff;
         this.fireColor = IDX[this.dacPhase & 3];
+        if (this.dacAnimCount !== 0) {
+            this.dacAnimCount = (this.dacAnimCount - 1) & 0xffff;
+            this.shake = this.dacAnimCount === 0 ? 0 : (this.dacPhase >> 8) & 3;
+        }
     }
 }
 

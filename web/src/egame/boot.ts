@@ -14,6 +14,8 @@ import { D, mem as egMem } from './egdata.generated';
 import { setupInstrumentLayoutFar } from './egext';
 import { setInt9Handler } from './eginput';
 import { drawCockpit } from './egmain';
+import { gameMainLoopStep } from './egsys';
+import { egAdvanceFrameTick } from './egtick';
 import { host } from './host';
 
 export interface MissionOptions {
@@ -70,4 +72,17 @@ export function bootMission(files: GameFiles, o: MissionOptions) {
     setupInstrumentLayoutFar();
     drawCockpit();
     setInt9Handler();
+}
+
+/** The timer interrupt rate: advanceFrameTick runs once per VGA retrace. */
+export const TICK_HZ = 70;
+
+/**
+ * One frame paced as on a fast machine: waitFrameSync(g_frameSyncWait) makes a
+ * frame last that many timer ticks (at least one). For headless runs.
+ */
+export function stepFramePaced(): boolean {
+    const k = Math.max(1, D.g_frameSyncWait);
+    for (let i = 0; i < k; i++) egAdvanceFrameTick();
+    return gameMainLoopStep();
 }

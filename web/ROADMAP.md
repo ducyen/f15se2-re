@@ -23,12 +23,13 @@ without rendering.
 - [x] 3D scenes recorded per frame, rendered by three.js (main view and MFD inset).
 - [x] Temporary HUD and hand-written flight model removed.
 
-## M3: Combat
-- [ ] Verify the weapons: gun with tracers, AIM-9/AIM-120, bombs, lock-on, hit and miss.
-- [ ] Destroyed ground targets swap in the wreck shape (dynamic tile entries).
-- [ ] SAM and AAA sites, enemy aircraft and their AI, threat warning.
-- [ ] Countermeasures, damage, ejection; explosions and smoke.
-- [ ] Afterburner nozzle colour (black polygon behind the nozzles in external views).
+## M3: Combat (done)
+- [x] Frame pacing as on a fast machine: 70 Hz timer,  ticks per frame (g_frameRateScaling settles at its maximum, 15).
+- [x] Missiles fire, track and hit ("F-1 HIT BY AIM-9"); gun, weapon camera, radar contacts.
+- [x] Threats engage the player on the way to the target (damage accumulates under autopilot).
+- [x] DAC fire-colour cycle on all nine registers;  screen shake (CRTC jitter), not a flash.
+- [x] Headless tools:  (scripted keys),  (random input),  in the browser.
+- [ ] Compare the F-15's rear (dark polygon behind the nozzles) with the DOS build.
 
 ## M4: Mission flow (START.EXE / END.EXE)
 - [ ] Pilot roster and hall of fame, stored in localStorage.

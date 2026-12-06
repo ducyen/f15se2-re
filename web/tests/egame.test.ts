@@ -6,10 +6,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { GameFiles } from '../src/data/gameFiles';
 import { THEATERS } from '../src/data/gameFiles';
-import { bootMission } from '../src/egame/boot';
+import { bootMission, stepFramePaced } from '../src/egame/boot';
 import { D } from '../src/egame/egdata.generated';
-import { gameMainLoopStep } from '../src/egame/egsys';
-import { egAdvanceFrameTick } from '../src/egame/egtick';
 import { host } from '../src/egame/host';
 import { D as SD } from '../src/start/stdata.generated';
 import { loadGameFiles } from './headless';
@@ -21,9 +19,7 @@ beforeAll(async () => {
 
 function step(n: number) {
     for (let i = 0; i < n; i++) {
-        egAdvanceFrameTick();
-        egAdvanceFrameTick();
-        if (!gameMainLoopStep()) return false;
+        if (!stepFramePaced()) return false;
     }
     return true;
 }

@@ -43,7 +43,9 @@ $('fly').addEventListener('click', () => {
             theater: t,
             difficulty: Number($<HTMLSelectElement>('difficulty').value),
             resolutionScale: Number($<HTMLSelectElement>('res').value),
-            detail: Number($<HTMLSelectElement>('detail').value)
+            detail: Number($<HTMLSelectElement>('detail').value),
+            // ?seed=n replays a mission (gameData->rand)
+            seed: new URLSearchParams(location.search).has('seed') ? Number(new URLSearchParams(location.search).get('seed')) : undefined
         }, code => {
             session = null;
             menu.hidden = false;

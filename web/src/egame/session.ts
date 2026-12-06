@@ -12,7 +12,7 @@ import { buildPalette } from '../render/palette';
 import type { ShapeLibrary } from '../render/shapeLibrary';
 import { WorldRenderer, type RelativeObject, type RenderSettings, type ViewState } from '../render/worldRenderer';
 import { TerrainGrid } from '../world/terrain';
-import { bootMission, type MissionOptions } from './boot';
+import { bootMission, TICK_HZ, type MissionOptions } from './boot';
 import { lookupTileEntry } from './eg3dmap';
 import { D } from './egdata.generated';
 import { ExitSignal } from './egext';
@@ -27,10 +27,6 @@ export interface SessionOptions extends MissionOptions {
     resolutionScale: number;
 }
 
-/** The timer interrupt rate the game's frame-rate scaling is calibrated against. */
-const TICK_HZ = 60;
-/** Simulation frames per second (g_frameRateScaling settles near this). */
-const FRAME_HZ = 30;
 
 const COMPOSE_VERTEX = /* glsl */ `
 out vec2 vUv;
@@ -75,6 +71,7 @@ export class Session {
     private readonly layerTex: THREE.DataTexture;
     private readonly paletteTex: THREE.DataTexture;
     private readonly composeMat: THREE.ShaderMaterial;
+    private readonly quad: THREE.Mesh;
     private readonly composeScene = new THREE.Scene();
     private readonly composeCamera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
     private readonly keyboard: Keyboard;
@@ -84,7 +81,8 @@ export class Session {
     private raf = 0;
     private lastTime = 0;
     private tickAcc = 0;
-    private frameAcc = 0;
+    /** Timer ticks since the last frame (waitFrameSync paces frames in ticks). */
+    private ticksSinceFrame = 0;
     private scale: number;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly files: GameFiles, private readonly options: SessionOptions, readonly onEnd: (exitCode: number) => void) {
@@ -120,9 +118,9 @@ export class Session {
             },
             depthTest: false
         });
-        const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.composeMat);
-        quad.position.set(0.5, 0.5, 0);
-        this.composeScene.add(quad);
+        this.quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.composeMat);
+        this.quad.position.set(0.5, 0.5, 0);
+        this.composeScene.add(this.quad);
 
         this.keyboard = new Keyboard(scan => kbdInt9Handler(scan));
         this.boot();
@@ -210,10 +208,12 @@ export class Session {
         while (this.tickAcc >= 1) {
             this.tickAcc -= 1;
             egAdvanceFrameTick();
+            this.ticksSinceFrame++;
         }
-        this.frameAcc += dt * FRAME_HZ;
-        if (this.frameAcc < 1) return;
-        this.frameAcc = Math.min(this.frameAcc - 1, 1);
+        // waitFrameSync(g_frameSyncWait): on a fast machine a frame lasts that many ticks
+        const need = Math.max(1, D.g_frameSyncWait);
+        if (this.ticksSinceFrame < need) return;
+        this.ticksSinceFrame = Math.min(this.ticksSinceFrame - need, need);
         const more = gameMainLoopStep();
         this.renderScenes();
         this.present();
@@ -238,21 +238,14 @@ export class Session {
 
     private updatePalette() {
         const night = D.g_nightMode !== 0;
-        const key = `${night}:${D.g_horizonGroundColor}:${gfx.fireColor}:${gfx.dacAnimCount > 0}`;
+        const key = `${night}:${D.g_horizonGroundColor}:${gfx.fireColor}`;
         if (key === this.paletteKey && !host.paletteDirty) return;
         this.paletteKey = key;
         host.paletteDirty = false;
         const pal = buildPalette(night, D.g_horizonGroundColor);
-        // gfx_dacCycle: the pulsing fire colour
+        // gfx_dacCycle: the pulsing fire colour in DAC 0x8d, 0x9d .. 0xfd and 0x0d
         const f = gfx.fireColor * 4;
-        for (let k = 0; k < 8; k++) pal.copyWithin((0x8d + 0x10 * k) * 4, f, f + 3);
-        if (gfx.dacAnimCount > 0) {
-            for (let i = 0; i < 256; i++) {
-                pal[i * 4] = Math.min(255, pal[i * 4] + 96);
-                pal[i * 4 + 1] >>= 1;
-                pal[i * 4 + 2] >>= 1;
-            }
-        }
+        for (let k = 0; k < 9; k++) pal.copyWithin(((0x8d + 0x10 * k) & 0xff) * 4, f, f + 3);
         this.palette.set(pal);
         this.paletteTex.needsUpdate = true;
         const remap = new Uint8Array(16);
@@ -312,7 +305,6 @@ export class Session {
         this.layerTex.image.data = gfx.layers[0];
         this.pageTex.needsUpdate = true;
         this.layerTex.needsUpdate = true;
-        if (gfx.dacAnimCount > 0) gfx.dacAnimCount--;
         const w = window.innerWidth, h = window.innerHeight;
         // letterbox to 4:3 (320x200 with 1.2:1 pixels)
         let vw = w, vh = w * 0.75;
@@ -324,6 +316,8 @@ export class Session {
         this.renderer.setViewport(0, 0, w, h);
         this.renderer.setClearColor(0x000000, 1);
         this.renderer.clear();
+        // screen shake: the CRTC start address moves the picture left in 4-pixel steps
+        this.quad.position.x = 0.5 - (gfx.shake * 4) / W;
         this.renderer.setViewport((w - vw) / 2, (h - vh) / 2, vw, vh);
         this.renderer.render(this.composeScene, this.composeCamera);
     }

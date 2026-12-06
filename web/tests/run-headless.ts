@@ -36,8 +36,7 @@ if (!files) throw new Error('set F15_DATA_DIR');
 bootMission(files, { theater, difficulty: 1, detail: 2, seed });
 console.log('booted');
 for (let f = 0; f < frames; f++) {
-    egAdvanceFrameTick();
-    egAdvanceFrameTick();
+    for (let i = 0; i < Math.max(1, D.g_frameSyncWait); i++) egAdvanceFrameTick();
     if (process.env.TRACE) console.log('frame', f);
     const more = process.env.TRACE ? tracedStep() : gameMainLoopStep();
     if (f % 30 === 0 || !more) {
