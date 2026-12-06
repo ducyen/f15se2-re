@@ -1,0 +1,376 @@
+/**
+ * Per-frame scene assembly, ported from eg3dproj.c projectObjects and the
+ * eg3drast.c object pipeline (transformAndCullObject, projectSceneObject,
+ * insertSortedObject, renderSortedListFar).
+ *
+ * Draw order matches the original painter's algorithm: background, then ground
+ * objects drawn immediately in enumeration order (coarse LOD first), then all
+ * other objects sorted far to near. No depth buffer is used.
+ */
+import * as THREE from 'three';
+import { COLOR_LUT_INIT, DIR_GRID_OFFSETS } from '../data/tables.generated';
+import { orderRuns, primVisible, selectLod, visiblePlaneMask, type ShapeBody } from '../model/shape';
+import { LOD_SCALE, NEIGHBOR_X, NEIGHBOR_Y, TerrainGrid, scaleCoordToLod } from '../world/terrain';
+import { createShapeMaterial, createSkyMaterial, PaletteTexture } from './materials';
+import type { BodyGeometry } from './shapeGeometry';
+import type { ShapeLibrary } from './shapeLibrary';
+
+const OVERLAY_BASE_X = [2, 44, 172, 344, 685, 1368, 2736, 5472, 2, 30, 117, 233, 465, 929, 1857, 3714];
+const OVERLAY_BASE_Y = [3, 50, 197, 394, 786, 1570, 3139, 6278, 2, 26, 101, 202, 403, 805, 1609, 3217,
+    4, 83, 325, 650, 1297, 2590, 5179, 10358, 2, 31, 120, 240, 478, 955, 1910, 3820];
+/** colorLut+0x30: per render mode, how far behind the viewer an object origin may be. */
+const NEAR_LIMIT = [-1, -23, -91, -182, -363, -725, -1450, -2900];
+
+const ANGLE_TO_RAD = (Math.PI * 2) / 65536;
+const toInt16 = (v: number) => ((v & 0xffff) ^ 0x8000) - 0x8000;
+
+export interface ViewState {
+    /** World position: x east, y north (0..0x100000), z compressed altitude. */
+    x: number;
+    y: number;
+    z: number;
+    heading: number; // 16-bit angles
+    pitch: number;
+    roll: number;
+}
+
+export interface DynamicObject {
+    lib: ShapeLibrary;
+    shape: number;
+    x: number;
+    y: number;
+    z: number;
+    heading: number;
+    pitch: number;
+    roll: number;
+    /** LOD units (world units per model unit). */
+    scale: number;
+}
+
+export interface RenderSettings {
+    detail: number; // 0..3
+    hudVisible: boolean;
+    sortLimit: number; // original: 35
+    night: boolean;
+}
+
+interface DrawCmd {
+    geo: BodyGeometry;
+    index: THREE.BufferAttribute;
+    pos: THREE.Vector3; // camera-relative, three.js space
+    scale: number;
+    quat: THREE.Quaternion | null;
+    maskLo: number;
+    maskHi: number;
+    shade: number;
+    depth: number; // world units, for sorting
+}
+
+export class WorldRenderer {
+    readonly scene = new THREE.Scene();
+    readonly camera = new THREE.PerspectiveCamera();
+    readonly palette = new PaletteTexture();
+    readonly colorLut = new Uint8Array(256);
+    private readonly material: THREE.ShaderMaterial;
+    private readonly skyMaterial: THREE.ShaderMaterial;
+    private readonly sky: THREE.Mesh;
+    private readonly pool: THREE.Mesh[] = [];
+    private readonly orderedIndexCache = new WeakMap<BodyGeometry, Map<string, THREE.BufferAttribute>>();
+    private cmds: DrawCmd[] = [];
+    private sorted: DrawCmd[] = [];
+    readonly lodThresholds = new Int32Array(8);
+    private maxDistance = 0;
+    spinAngle = 0;
+    /** g_posVisibleFlag: objects whose planes all face away from the eye during the last render. */
+    insideSolid = 0;
+
+    // camera basis in three.js space
+    private readonly right = new THREE.Vector3();
+    private readonly up = new THREE.Vector3();
+    private readonly fwd = new THREE.Vector3();
+
+    constructor(
+        readonly world: ShapeLibrary,
+        readonly terrain: TerrainGrid,
+        readonly resolution: THREE.Vector2,
+        readonly near = 0.5
+    ) {
+        this.colorLut.set(COLOR_LUT_INIT);
+        this.material = createShapeMaterial(this.palette, resolution, near);
+        this.skyMaterial = createSkyMaterial(this.palette, resolution);
+        this.sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.skyMaterial);
+        this.sky.frustumCulled = false;
+        this.sky.renderOrder = -1;
+        this.scene.add(this.sky);
+        this.camera.matrixAutoUpdate = false;
+    }
+
+    /** setupLodDistances + loadColorPalette + setupDac. */
+    configure(settings: RenderSettings, palette: Uint8Array, colorRemap: ArrayLike<number>) {
+        const d = Math.min(settings.detail, 2);
+        for (let i = 0; i < 6; i++) this.lodThresholds[i] = 0x20 << (i + d);
+        this.lodThresholds[6] = 0x2000;
+        this.lodThresholds[7] = 0x4000;
+        this.maxDistance = d * 0xd05 + 0xd05;
+        for (let i = 0; i < 16; i++) this.colorLut[i] = colorRemap[i];
+        this.palette.set(palette, this.colorLut);
+    }
+
+    /**
+     * Projection matching the original: 256 px horizontal and 192 px vertical focal
+     * length at 320x200, view centre (159, centerY).
+     */
+    setProjection(width: number, height: number, centerY: number) {
+        const k = width / 320;
+        const fx = 256 * k, fy = 192 * k;
+        const cx = 159 * k, cy = centerY * k;
+        const n = this.near, f = 4e6;
+        const m = new THREE.Matrix4();
+        m.set(
+            (2 * fx) / width, 0, -((2 * (cx + 0.5)) / width - 1), 0,
+            0, (2 * fy) / height, -(1 - (2 * (cy + 0.5)) / height), 0,
+            0, 0, -(f + n) / (f - n), (-2 * f * n) / (f - n),
+            0, 0, -1, 0
+        );
+        this.camera.projectionMatrix.copy(m);
+        this.camera.projectionMatrixInverse.copy(m).invert();
+    }
+
+    render(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null, view: ViewState, settings: RenderSettings, dynamic: DynamicObject[]) {
+        this.updateCamera(view);
+        this.cmds = [];
+        this.sorted = [];
+        this.insideSolid = 0;
+
+        const su = this.skyMaterial.uniforms;
+        su.uInvProj.value.copy(this.camera.projectionMatrixInverse);
+        su.uCamWorld.value.copy(this.camera.matrixWorld);
+        su.uAltitude.value = view.z;
+        su.uBanded.value = settings.detail >= 3 ? 1 : 0;
+        su.uSkyIndex.value = this.colorLut[3];
+        su.uGroundIndex.value = this.world.byteAt(47);
+
+        this.projectObjects(view, settings);
+        for (const d of dynamic) this.addDynamic(view, d, settings);
+
+        // the sorted list keeps at most `sortLimit` objects, dropping the farthest
+        this.sorted.sort((a, b) => b.depth - a.depth);
+        if (this.sorted.length > settings.sortLimit) this.sorted.splice(0, this.sorted.length - settings.sortLimit);
+        const all = this.cmds.concat(this.sorted);
+
+        for (const m of this.pool) m.visible = false;
+        for (let i = 0; i < all.length; i++) {
+            const mesh = this.mesh(i);
+            const c = all[i];
+            const g = mesh.geometry;
+            g.attributes = c.geo.geometry.attributes;
+            g.setIndex(c.index);
+            mesh.position.copy(c.pos);
+            mesh.scale.setScalar(c.scale);
+            if (c.quat) mesh.quaternion.copy(c.quat);
+            else mesh.quaternion.identity();
+            mesh.updateMatrix();
+            mesh.renderOrder = i;
+            mesh.visible = true;
+            mesh.userData.cmd = c;
+        }
+        renderer.setRenderTarget(target);
+        renderer.render(this.scene, this.camera);
+    }
+
+    private mesh(i: number): THREE.Mesh {
+        let m = this.pool[i];
+        if (!m) {
+            m = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
+            m.frustumCulled = false;
+            m.matrixAutoUpdate = false;
+            m.onBeforeRender = () => {
+                const c = m.userData.cmd as DrawCmd;
+                const u = this.material.uniforms;
+                u.uMaskLo.value = c.maskLo;
+                u.uMaskHi.value = c.maskHi;
+                u.uShade.value = c.shade;
+                u.uLodScale.value = c.scale;
+                this.material.uniformsNeedUpdate = true;
+            };
+            this.pool[i] = m;
+            this.scene.add(m);
+        }
+        return m;
+    }
+
+    private updateCamera(v: ViewState) {
+        const e = new THREE.Euler(v.pitch * ANGLE_TO_RAD, -v.heading * ANGLE_TO_RAD, -v.roll * ANGLE_TO_RAD, 'YXZ');
+        this.camera.quaternion.setFromEuler(e);
+        this.camera.position.set(0, 0, 0);
+        this.camera.updateMatrix();
+        this.camera.updateMatrixWorld(true);
+        this.right.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+        this.up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+        this.fwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    }
+
+    /** transformAndCullObject: returns the LOD distance metric, or -1 if culled. rel* in LOD units (x east, y north, z up). */
+    private cull(rx: number, ry: number, rz: number, renderMode: number, hud: boolean): { dist: number; depth: number } | null {
+        // three.js space: (x, z, -y)
+        const depth = rx * this.fwd.x + rz * this.fwd.y - ry * this.fwd.z;
+        const side = rx * this.right.x + rz * this.right.y - ry * this.right.z;
+        const vert = rx * this.up.x + rz * this.up.y - ry * this.up.z;
+        const rm = renderMode & 7;
+        if (depth > this.maxDistance) return null;
+        if (depth < NEAR_LIMIT[rm]) return null;
+        const ad = Math.abs(depth);
+        let sx = (ad + OVERLAY_BASE_X[rm]) / 2;
+        sx = sx / 4 + sx;
+        if (Math.abs(side) > sx) return null;
+        const ax = (ad + OVERLAY_BASE_Y[rm + (hud ? 16 : 0)]) / 2;
+        const bound = hud ? (ax / 8 + ax) / 2 : ax;
+        if (Math.abs(vert) > bound) return null;
+        const dist = (Math.abs(side) + Math.abs(vert)) / 4 + ad;
+        if (dist > this.maxDistance) return null;
+        return { dist, depth };
+    }
+
+    private projectObjects(view: ViewState, settings: RenderSettings) {
+        const dirSector = ((view.heading + 0x1000) & 0xffff) >> 13;
+        for (let lod = settings.detail !== 0 ? 4 : 3; lod >= 1; lod--) {
+            const sx = scaleCoordToLod(lod, view.x);
+            const sy = scaleCoordToLod(lod, view.y);
+            const sz = scaleCoordToLod(lod, view.z);
+            if (sz >= 0x7fff) continue;
+            const localZ = Math.max(2, sz);
+            const tileX = Math.floor(sx / 0x1000), fracX = sx - tileX * 0x1000;
+            const tileY = Math.floor(sy / 0x1000), fracY = sy - tileY * 0x1000;
+            const scale = LOD_SCALE[lod];
+            // Each LOD is rendered from its own rounded viewer position; place
+            // objects relative to that so coarse terrain lines up as in the original.
+            const highSamples = lod === 4 && settings.detail >= 2;
+            const samples = highSamples ? 15 : 9;
+            for (let s = 0; s < samples; s++) {
+                let gx: number, gy: number;
+                if (highSamples || toInt16(view.pitch) >= -0x2aab) {
+                    gx = DIR_GRID_OFFSETS[s + 9 * dirSector];
+                    gy = DIR_GRID_OFFSETS[s + 9 * ((dirSector + 2) & 7)];
+                } else {
+                    gx = NEIGHBOR_X[s];
+                    gy = NEIGHBOR_Y[s];
+                }
+                if (!highSamples && lod !== 4 && settings.detail < 2 && s < 4) continue;
+                const localX = fracX - gx * 0x1000 - 0x800;
+                const localY = fracY - gy * 0x1000 - 0x800;
+                if (highSamples && !this.cull(-localX, -localY, -localZ, 7, settings.hudVisible)) continue;
+                const cell = this.terrain.cell(lod, tileX + gx, tileY + gy);
+                if (cell === -1) continue;
+                const objs = this.terrain.tiles[lod]?.[cell];
+                if (!objs) continue;
+                if (s >= 4 || settings.detail >= 2) {
+                    for (const o of objs) this.addTileObject(o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
+                } else if (lod === 4 && objs.length > 0) {
+                    const o = objs[0];
+                    this.addTileObject(o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
+                }
+            }
+        }
+    }
+
+    /**
+     * projectSceneObject for an unrotated terrain object; rel* in LOD units. Objects
+     * standing at z = 0 without the sort flag are drawn immediately (ground layer).
+     */
+    private addTileObject(shapeIdx: number, rx: number, ry: number, rz: number, onGround: boolean, scale: number, settings: RenderSettings) {
+        const shape = this.world.shape(shapeIdx);
+        if (!shape) return;
+        const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
+        if (!c) return;
+        const body = selectLod(shape.root, c.dist, this.lodThresholds);
+        const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, null, c.depth);
+        if (!cmd) return;
+        if (!body.sortFlag && onGround) this.cmds.push(cmd);
+        else this.sorted.push(cmd);
+    }
+
+    private addDynamic(view: ViewState, d: DynamicObject, settings: RenderSettings) {
+        const shape = d.lib.shape(d.shape);
+        if (!shape) return;
+        const rx = (d.x - view.x) / d.scale;
+        const ry = (d.y - view.y) / d.scale;
+        const rz = (d.z - view.z) / d.scale;
+        const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
+        if (!c) return;
+        const body = selectLod(shape.root, c.dist, this.lodThresholds);
+        const q = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(d.pitch * ANGLE_TO_RAD, -d.heading * ANGLE_TO_RAD, -d.roll * ANGLE_TO_RAD, 'YXZ')
+        );
+        const cmd = this.makeCmd(d.lib, body, rx, ry, rz, d.scale, q, c.depth);
+        if (cmd) this.sorted.push(cmd);
+    }
+
+    private makeCmd(lib: ShapeLibrary, body: ShapeBody, rx: number, ry: number, rz: number, scale: number, quat: THREE.Quaternion | null, depthLod: number): DrawCmd | null {
+        const geo = lib.geometry(body);
+        if (geo.empty) return null;
+        let mask = 0xffffffff;
+        let index = geo.fullIndex;
+        if (body.kind === 'mesh') {
+            // viewer relative to the object, in the object's model space
+            let vx = -rx, vy = -ry, vz = -rz;
+            if (quat) {
+                const v = new THREE.Vector3(vx, vz, -vy).applyQuaternion(quat.clone().invert());
+                vx = v.x;
+                vy = -v.z;
+                vz = v.y;
+            }
+            mask = visiblePlaneMask(body.planes, vx, vy, vz);
+            // rotatePoint3d: the eye is inside a solid when every plane faces away
+            const n = body.planes.length;
+            if (n >= 4 && (n >= 32 ? mask === 0 : (mask & ((1 << n) - 1)) === 0)) this.insideSolid++;
+            if (geo.runRanges && !Array.isArray(body.prims)) {
+                index = this.orderedIndex(geo, body, mask);
+            }
+        }
+        const depthWorld = depthLod * scale;
+        // processSceneObject: haze band from the object's depth in its own LOD units
+        const h = Math.floor(depthLod / 256);
+        const band = h < 0 ? 0 : Math.min(7, h >> 1);
+        return {
+            geo,
+            index,
+            pos: new THREE.Vector3(rx * scale, rz * scale, -ry * scale),
+            scale,
+            quat,
+            maskLo: mask & 0xffff,
+            maskHi: (mask >>> 16) & 0xffff,
+            shade: 0x80 + band * 16,
+            depth: depthWorld
+        };
+    }
+
+    private orderedIndex(geo: BodyGeometry, body: ShapeBody & { kind: 'mesh' }, mask: number): THREE.BufferAttribute {
+        const prims = body.prims;
+        if (Array.isArray(prims) || !geo.runRanges) return geo.fullIndex;
+        const order = orderRuns(prims.tree, body.planes.length, mask);
+        const key = order.join(',') + ':' + mask.toString(16);
+        let cache = this.orderedIndexCache.get(geo);
+        if (!cache) {
+            cache = new Map();
+            this.orderedIndexCache.set(geo, cache);
+        }
+        let attr = cache.get(key);
+        if (!attr) {
+            const src = geo.fullIndex.array as ArrayLike<number>;
+            const out: number[] = [];
+            for (const ai of order) {
+                const run = geo.runRanges[ai];
+                const runPrims = prims.runs[ai];
+                if (!run) continue;
+                for (let k = 0; k < run.length; k++) {
+                    if (!primVisible(runPrims[k], mask)) continue;
+                    const r = geo.ranges[run[k]];
+                    for (let j = 0; j < r.count; j++) out.push(src[r.start + j]);
+                }
+            }
+            attr = new THREE.BufferAttribute(src instanceof Uint32Array ? new Uint32Array(out) : new Uint16Array(out), 1);
+            cache.set(key, attr);
+        }
+        return attr;
+    }
+}

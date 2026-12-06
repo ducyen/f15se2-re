@@ -1,0 +1,56 @@
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Dev-only plugin: serves the user's original game files from F15_DATA_DIR
+ * under /gamedata/. `GET /gamedata/` returns a JSON file list. The files are
+ * never copied into the build output; a production build asks the player to
+ * pick their own game folder instead.
+ */
+function gameDataPlugin(dataDir: string | undefined): Plugin {
+    return {
+        name: 'f15-gamedata',
+        apply: 'serve',
+        configureServer(server) {
+            server.middlewares.use('/gamedata', (req, res) => {
+                if (!dataDir || !fs.existsSync(dataDir)) {
+                    res.statusCode = 404;
+                    res.end('F15_DATA_DIR not configured (see web/.env.example)');
+                    return;
+                }
+                const name = decodeURIComponent((req.url ?? '/').replace(/^\/+/, '').split('?')[0]);
+                if (name === '') {
+                    const files = fs.readdirSync(dataDir).filter(f => fs.statSync(path.join(dataDir, f)).isFile());
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify(files));
+                    return;
+                }
+                if (name.includes('/') || name.includes('\\') || name.includes('..')) {
+                    res.statusCode = 400;
+                    res.end();
+                    return;
+                }
+                const match = fs.readdirSync(dataDir).find(f => f.toUpperCase() === name.toUpperCase());
+                if (!match) {
+                    res.statusCode = 404;
+                    res.end();
+                    return;
+                }
+                res.setHeader('Content-Type', 'application/octet-stream');
+                fs.createReadStream(path.join(dataDir, match)).pipe(res);
+            });
+        }
+    };
+}
+
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, process.cwd(), '');
+    return {
+        base: './',
+        plugins: [gameDataPlugin(env.F15_DATA_DIR)],
+        test: {
+            environment: 'node'
+        }
+    };
+});

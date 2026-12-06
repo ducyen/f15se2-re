@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F-15 Strike Eagle II — web port</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+    <canvas id="screen"></canvas>
+    <div id="menu" class="panel">
+        <h1>F-15 STRIKE EAGLE II</h1>
+        <p class="sub">TypeScript port of the f15se2-re reconstruction</p>
+
+        <section id="files-section">
+            <p id="files-status">Looking for game files…</p>
+            <label class="button" id="pick-label">
+                Choose your F-15 Strike Eagle II folder
+                <input type="file" id="pick" webkitdirectory multiple hidden />
+            </label>
+            <p class="note">The original MicroProse data files are read locally in your browser and never uploaded.</p>
+        </section>
+
+        <section id="setup-section" hidden>
+            <label>Theater <select id="theater"></select></label>
+            <label>Base <select id="base"></select></label>
+            <label>Start <select id="start">
+                <option value="runway">On the runway</option>
+                <option value="air">Airborne (2000 ft)</option>
+            </select></label>
+            <label>3D resolution <select id="res">
+                <option value="1">320x200 (VGA)</option>
+                <option value="2" selected>640x400 (SVGA)</option>
+                <option value="3">960x600</option>
+                <option value="4">1280x800</option>
+            </select></label>
+            <label>Detail <select id="detail">
+                <option value="3" selected>3 (high)</option>
+                <option value="2">2</option>
+                <option value="1">1</option>
+                <option value="0">0 (low)</option>
+            </select></label>
+            <button id="fly" class="button">FLY</button>
+        </section>
+
+        <details>
+            <summary>Controls</summary>
+            <table>
+                <tr><td>Arrows / numpad / WASD</td><td>Stick (tap twice quickly for full deflection)</td></tr>
+                <tr><td>- / =</td><td>Throttle down / up</td></tr>
+                <tr><td>Shift + - / Shift + =</td><td>Idle / full military power</td></tr>
+                <tr><td>Shift+A or Tab</td><td>Afterburner</td></tr>
+                <tr><td>B</td><td>Brakes</td></tr>
+                <tr><td>L or G</td><td>Landing gear</td></tr>
+                <tr><td>Space / F1</td><td>Cockpit / full-screen forward view</td></tr>
+                <tr><td>F2 F3 F4</td><td>Left / right / rear view</td></tr>
+                <tr><td>F5 F6 F7</td><td>External follow / chase / side view ( [ ] distance )</td></tr>
+                <tr><td>P</td><td>Pause</td></tr>
+                <tr><td>Alt+D / Alt+R / Alt+N</td><td>Detail level / 3D resolution / night</td></tr>
+                <tr><td>Alt+Q</td><td>Quit to this menu</td></tr>
+                <tr><td>Gamepad</td><td>Left stick flies the aircraft</td></tr>
+            </table>
+        </details>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
