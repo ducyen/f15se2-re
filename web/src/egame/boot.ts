@@ -92,6 +92,7 @@ export function finishEgame() {
     setNearSegment(egMem.buf);
     moveDataFar();
     restoreInt9Handler();
+    host.audio?.drone(false);
 }
 
 /** The timer interrupt rate: advanceFrameTick runs once per VGA retrace. */

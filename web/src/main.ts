@@ -1,3 +1,4 @@
+import { GameAudio } from './audio/audio';
 import { GameFiles, REQUIRED_FILES, THEATERS, theaterAvailable } from './data/gameFiles';
 import { comm, COMM_SIZE } from './egame/comm';
 import { host } from './egame/host';
@@ -32,6 +33,12 @@ host.onFileSaved = (name, data) => {
 };
 
 let files: GameFiles | null = null;
+const audio = new GameAudio();
+host.audio = audio;
+/** Audio can only start from a user gesture (the PLAY / QUICK MISSION click). */
+function startAudio(f: GameFiles) {
+    void audio.resume(f.has('F15DGTL.BIN') ? f.get('F15DGTL.BIN') : undefined);
+}
 let session: Session | null = null;
 
 const NEEDED = [...REQUIRED_FILES, 'F15.SPR'];
@@ -59,6 +66,7 @@ $<HTMLInputElement>('pick').addEventListener('change', async e => {
 
 $('fly').addEventListener('click', () => {
     if (!files) return;
+    startAudio(files);
     const t = THEATERS.find(x => x.index === Number(theaterSel.value))!;
     menu.hidden = true;
     try {
@@ -128,7 +136,9 @@ async function playGame(f: GameFiles) {
 }
 
 $('play').addEventListener('click', () => {
-    if (files) void playGame(files);
+    if (!files) return;
+    startAudio(files);
+    void playGame(files);
 });
 
 void GameFiles.fromDevServer().then(f => {

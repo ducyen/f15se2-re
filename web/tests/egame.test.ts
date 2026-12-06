@@ -54,3 +54,30 @@ describe('egame', () => {
         expect(host.scenes.some(s => s.main && s.terrain !== null)).toBe(true);
     });
 });
+
+describe('sound', () => {
+    it('drives the sound driver: engine start, drone, voice cue', ctx => {
+        if (!files) return ctx.skip();
+        const calls: string[] = [];
+        host.audio = {
+            effect: id => calls.push(`effect ${id}`),
+            sample: n => calls.push(`sample ${n}`),
+            drone: on => calls.push(`drone ${on}`),
+            engine: () => {}
+        };
+        try {
+            bootMission(files, { theater, difficulty: 1, detail: 2, seed: 1234 });
+            step(60);
+            for (let i = 0; i < 12; i++) {
+                host.keyQueue.push(0x0d3d);
+                step(1);
+            }
+            step(100);
+        } finally {
+            host.audio = null;
+        }
+        expect(calls).toContain('effect 14'); // engine spool-up when the throttle opens
+        expect(calls).toContain('drone true');
+        if (files.has('F15DGTL.BIN')) expect(calls).toContain('sample 0'); // first voice cue
+    });
+});

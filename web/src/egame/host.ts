@@ -6,6 +6,18 @@ import { gfx, LAYER_PAGE } from '../c/gfx';
 import type { GameFiles } from '../data/gameFiles';
 import { decodePic } from '../data/pic';
 
+/** The sound driver behind EGAME's audio_* slots. */
+export interface AudioSink {
+    /** audio_playSound: a sound effect by id. */
+    effect(id: number): void;
+    /** audio_playSample: a digitised voice cue from F15DGTL.BIN. */
+    sample(n: number): void;
+    /** audio_engineDroneOn/Off. */
+    drone(on: boolean): void;
+    /** audio_setEnginePitch. */
+    engine(knots: number, thrust: number): void;
+}
+
 /** One object handed to the rasterizer (projectSceneObject). */
 export interface SceneObject {
     /** Byte offset of the shape in g_world3dData. */
@@ -49,6 +61,7 @@ export interface Scene3D {
 
 class Host {
     files: GameFiles | null = null;
+    audio: AudioSink | null = null;
     /** Called when the game writes a file (fclose of a file opened for writing). */
     onFileSaved: ((name: string, data: Uint8Array) => void) | null = null;
     /** BIOS keyboard buffer: scancode << 8 | ascii. */

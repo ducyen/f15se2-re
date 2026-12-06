@@ -43,9 +43,13 @@ a loop as f15.com does.
 - [x] Headless tests of START's menus and END's debrief (`tests/start.test.ts`, `tests/debrief.test.ts`).
 - [ ] The 640x480 title picture (EGA switch path) and scenario disks ("Other Areas") are not supported.
 
-## M5: Sound
-- [ ] Map every `makeSound` and `playVoiceCue` id to an effect: missile launch, gun, explosions, lock tone, warnings, gear, landing.
-- [ ] Optional: original-style AdLib music and effects through an OPL emulator, if the driver data can be decoded.
+## M5: Sound (done)
+EGAME's sound slots (audio_playSound, audio_playSample, audio_engineDroneOn/Off,
+audio_setEnginePitch) go to `src/audio/audio.ts`.
+- [x] Voice cues: the original digitised clips from the player's F15DGTL.BIN (8-bit PCM; the 8 kHz rate is a guess).
+- [x] Every `makeSound` id mapped from its call sites (explosions, gun, launches, warnings, gear, touchdown, catapult, ejection) to a synthesised effect.
+- [x] Engine drone following thrust and airspeed.
+- [ ] Optional: the original PC speaker / AdLib / Tandy effects by porting the sound drivers (NSOUND/ASOUND/TSOUND), and START's intro tune.
 
 ## M6: Polish and release
 - [ ] Rendering issues: sky bands curve in external views; sort order in the F7 view.
