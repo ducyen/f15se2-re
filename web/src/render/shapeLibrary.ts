@@ -1,5 +1,5 @@
 import type { ShapeFile } from '../data/formats';
-import { decodeShape, type Shape, type ShapeBody } from '../model/shape';
+import { decodeShape, decodeShapeAt, type Shape, type ShapeBody } from '../model/shape';
 import { buildBodyGeometry, type BodyGeometry } from './shapeGeometry';
 
 /** Lazily decoded shapes of one .3D3 file plus their GPU geometry. */
@@ -23,6 +23,22 @@ export class ShapeLibrary {
                 s = null;
             }
             this.shapes.set(index, s);
+        }
+        return s;
+    }
+
+    private readonly byOffset = new Map<number, Shape | null>();
+    /** Shape at a byte offset of the model blob (shapeDataOffset / g_modelStreamPtr). */
+    shapeAt(offset: number): Shape | null {
+        let s = this.byOffset.get(offset);
+        if (s === undefined) {
+            try {
+                s = decodeShapeAt(this.file, offset);
+            } catch (e) {
+                console.warn(`shape @${offset.toString(16)}: ${(e as Error).message}`);
+                s = null;
+            }
+            this.byOffset.set(offset, s);
         }
         return s;
     }

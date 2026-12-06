@@ -108,7 +108,11 @@ class Cursor {
 }
 
 export function decodeShape(lib: ShapeFile, shapeIndex: number): Shape {
-    const offset = lib.offsets[shapeIndex];
+    return decodeShapeAt(lib, lib.offsets[shapeIndex]);
+}
+
+/** Decode the shape whose display list starts at a byte offset of the model blob. */
+export function decodeShapeAt(lib: ShapeFile, offset: number): Shape {
     const c = new Cursor(lib.data, offset);
     const renderMode = c.u8();
     return { renderMode, root: decodeNode(lib, c.p, 0) };

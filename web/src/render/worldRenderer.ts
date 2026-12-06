@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { COLOR_LUT_INIT, DIR_GRID_OFFSETS } from '../data/tables.generated';
-import { orderRuns, primVisible, selectLod, visiblePlaneMask, type ShapeBody } from '../model/shape';
+import { orderRuns, primVisible, selectLod, visiblePlaneMask, type Shape, type ShapeBody } from '../model/shape';
 import { LOD_SCALE, NEIGHBOR_X, NEIGHBOR_Y, TerrainGrid, scaleCoordToLod } from '../world/terrain';
 import { createShapeMaterial, createSkyMaterial, PaletteTexture } from './materials';
 import type { BodyGeometry } from './shapeGeometry';
@@ -47,6 +47,32 @@ export interface DynamicObject {
     scale: number;
 }
 
+/** An object placed relative to the eye (the original's projectSceneObject), in world units. */
+export interface RelativeObject {
+    shape: Shape;
+    lib: ShapeLibrary;
+    x: number;
+    y: number;
+    z: number;
+    heading: number;
+    pitch: number;
+    roll: number;
+    /** World units per model unit. */
+    scale: number;
+}
+
+export interface RenderOptions {
+    /** Draw the tile terrain around the eye (projectObjects). Default true. */
+    terrain?: boolean;
+    /** Draw the sky/ground background. Default true. */
+    sky?: boolean;
+    /** Background colour (palette index) when the sky is off. */
+    clearIndex?: number;
+    relative?: RelativeObject[];
+    /** Draw over the target's current contents (inset views). */
+    keepTarget?: boolean;
+}
+
 export interface RenderSettings {
     detail: number; // 0..3
     hudVisible: boolean;
@@ -81,6 +107,8 @@ export class WorldRenderer {
     readonly lodThresholds = new Int32Array(8);
     private maxDistance = 0;
     spinAngle = 0;
+    /** Replacement for a tile object whose shape byte has bit 7 set (eg3dmap lookupTileEntry). */
+    tileShape: ((lod: number, sub: number, tileX: number, tileY: number, shape: number) => Shape | null) | null = null;
     /** g_posVisibleFlag: objects whose planes all face away from the eye during the last render. */
     insideSolid = 0;
 
@@ -120,10 +148,10 @@ export class WorldRenderer {
      * Projection matching the original: 256 px horizontal and 192 px vertical focal
      * length at 320x200, view centre (159, centerY).
      */
-    setProjection(width: number, height: number, centerY: number) {
+    setProjection(width: number, height: number, centerY: number, centerX = 159) {
         const k = width / 320;
         const fx = 256 * k, fy = 192 * k;
-        const cx = 159 * k, cy = centerY * k;
+        const cx = centerX * k, cy = centerY * k;
         const n = this.near, f = 4e6;
         const m = new THREE.Matrix4();
         m.set(
@@ -136,7 +164,7 @@ export class WorldRenderer {
         this.camera.projectionMatrixInverse.copy(m).invert();
     }
 
-    render(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null, view: ViewState, settings: RenderSettings, dynamic: DynamicObject[]) {
+    render(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null, view: ViewState, settings: RenderSettings, dynamic: DynamicObject[], opts: RenderOptions = {}) {
         this.updateCamera(view);
         this.cmds = [];
         this.sorted = [];
@@ -150,8 +178,10 @@ export class WorldRenderer {
         su.uSkyIndex.value = this.colorLut[3];
         su.uGroundIndex.value = this.world.byteAt(47);
 
-        this.projectObjects(view, settings);
+        this.sky.visible = opts.sky !== false;
+        if (opts.terrain !== false) this.projectObjects(view, settings);
         for (const d of dynamic) this.addDynamic(view, d, settings);
+        for (const r of opts.relative ?? []) this.addRelative(r, settings);
 
         // the sorted list keeps at most `sortLimit` objects, dropping the farthest
         this.sorted.sort((a, b) => b.depth - a.depth);
@@ -175,7 +205,15 @@ export class WorldRenderer {
             mesh.userData.cmd = c;
         }
         renderer.setRenderTarget(target);
+        const autoClear = renderer.autoClear;
+        if (opts.keepTarget) {
+            renderer.autoClear = false;
+        } else if (opts.sky === false) {
+            renderer.setClearColor(this.palette.rgb(opts.clearIndex ?? 0), 1);
+            renderer.clear();
+        }
         renderer.render(this.scene, this.camera);
+        renderer.autoClear = autoClear;
     }
 
     private mesh(i: number): THREE.Mesh {
@@ -264,7 +302,10 @@ export class WorldRenderer {
                 const objs = this.terrain.tiles[lod]?.[cell];
                 if (!objs) continue;
                 if (s >= 4 || settings.detail >= 2) {
-                    for (const o of objs) this.addTileObject(o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
+                    objs.forEach((o, k) => {
+                        const sh = o.shape & 0x80 && this.tileShape ? this.tileShape(lod, k, tileX + gx, tileY + gy, o.shape) : null;
+                        this.addTileObject(sh ?? o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
+                    });
                 } else if (lod === 4 && objs.length > 0) {
                     const o = objs[0];
                     this.addTileObject(o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
@@ -277,8 +318,8 @@ export class WorldRenderer {
      * projectSceneObject for an unrotated terrain object; rel* in LOD units. Objects
      * standing at z = 0 without the sort flag are drawn immediately (ground layer).
      */
-    private addTileObject(shapeIdx: number, rx: number, ry: number, rz: number, onGround: boolean, scale: number, settings: RenderSettings) {
-        const shape = this.world.shape(shapeIdx);
+    private addTileObject(shapeRef: number | Shape, rx: number, ry: number, rz: number, onGround: boolean, scale: number, settings: RenderSettings) {
+        const shape = typeof shapeRef === 'number' ? this.world.shape(shapeRef) : shapeRef;
         if (!shape) return;
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
@@ -302,6 +343,18 @@ export class WorldRenderer {
             new THREE.Euler(d.pitch * ANGLE_TO_RAD, -d.heading * ANGLE_TO_RAD, -d.roll * ANGLE_TO_RAD, 'YXZ')
         );
         const cmd = this.makeCmd(d.lib, body, rx, ry, rz, d.scale, q, c.depth);
+        if (cmd) this.sorted.push(cmd);
+    }
+
+    private addRelative(r: RelativeObject, settings: RenderSettings) {
+        const rx = r.x / r.scale, ry = r.y / r.scale, rz = r.z / r.scale;
+        const c = this.cull(rx, ry, rz, r.shape.renderMode, settings.hudVisible);
+        if (!c) return;
+        const body = selectLod(r.shape.root, c.dist, this.lodThresholds);
+        const q = r.heading || r.pitch || r.roll
+            ? new THREE.Quaternion().setFromEuler(new THREE.Euler(r.pitch * ANGLE_TO_RAD, -r.heading * ANGLE_TO_RAD, -r.roll * ANGLE_TO_RAD, 'YXZ'))
+            : null;
+        const cmd = this.makeCmd(r.lib, body, rx, ry, rz, r.scale, q, c.depth);
         if (cmd) this.sorted.push(cmd);
     }
 
