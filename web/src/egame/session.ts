@@ -268,6 +268,7 @@ export class Session {
             const target = s.main ? this.mainTarget : this.insetTarget;
             if (!s.main) insetDrawn = true;
             this.renderScene(s, target, settings);
+            if (s.main) host.insideSolid = this.world.insideSolid;
         }
         if (!insetDrawn) {
             this.renderer.setRenderTarget(this.insetTarget);

@@ -835,6 +835,9 @@ export function renderFrame(): void {
     loadColorPalette(D.g_nightMode);
     D.g_posVisibleFlag = (D.g_posVisibleFlag & ~0xff) | ((0) & 0xff);
     render3DView(-D.g_viewHeading, D.g_viewPitch, D.g_viewRoll, D.g_camEyeX, D.g_camEyeY, D.g_camEyeZ, 0, 0, 320, peek_i16(D.g_pageFront, (8) * 2) + 1);
+    // the original counts this while rasterizing; our renderer draws after the frame
+    D.g_posVisibleFlag = (D.g_posVisibleFlag & ~0xff) | ((D.g_posVisibleFlag + host.insideSolid) & 0xff);
+    host.insideSolid = 0;
     D.g_extraScaleShift = 0;
     D.g_savedPosVisible = D.g_posVisibleFlag;
     if (D.g_viewMode === 0x41) {
