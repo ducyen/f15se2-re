@@ -26,6 +26,28 @@ npm test           # headless runs of START, EGAME and END on your game files
 npm run build      # static site in dist/
 ```
 
+## Map editor
+
+`wld-editor.html` (http://localhost:5173/wld-editor.html in development) views
+and edits a theater's `.WLD` file over its ground, which is rendered from the
+`.3D3`/`.3DG`/`.3DT` files the way the tactical map draws it.
+
+- Objects: SAM sites and ships, waypoint/patrol sites and home bases. Drag them
+  on the map, or edit the name, type, SAM, flags and the other fields in the
+  side panel. You can also add, duplicate and delete objects.
+- Names: the shared table of place and type names (at most 750 bytes).
+- Flights: the flight-unit templates (plane type and flags).
+- Grid: the 16×16 cells that keep START's random targets out of the sea and
+  out of other countries.
+- Right-drag measures a distance in game km.
+
+"Download .WLD" saves the file. "Use in game" stores the map in the browser's
+localStorage, under the key the game restores its saved files from, so the
+next mission START generates uses it. "Revert to original" undoes both. The
+editor checks the limits the original programs rely on: 74 objects,
+19 flight units, 100 names and 750 bytes of names. It writes the original
+files back byte for byte (`tests/wld.test.ts`).
+
 ## Deploying
 
 `.github/workflows/web-pages.yml` tests and builds the site, and publishes

@@ -49,6 +49,14 @@ export default defineConfig(({ mode }) => {
     return {
         base: './',
         plugins: [gameDataPlugin(env.F15_DATA_DIR)],
+        build: {
+            rollupOptions: {
+                input: {
+                    main: path.resolve(__dirname, "index.html"),
+                    wldEditor: path.resolve(__dirname, "wld-editor.html")
+                }
+            }
+        },
         test: {
             environment: 'node'
         }

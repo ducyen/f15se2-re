@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F-15 SE II — theater map editor (.WLD)</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/tools/wld/editor.css" />
+</head>
+<body>
+    <header id="bar">
+        <strong>.WLD editor</strong>
+        <label>Theater <select id="theater" disabled></select></label>
+        <label class="button" id="pick-label">Game folder…<input type="file" id="pick" webkitdirectory multiple hidden /></label>
+        <label class="button">Open .WLD…<input type="file" id="open" accept=".wld,.WLD" hidden /></label>
+        <button id="download" disabled>Download .WLD</button>
+        <button id="use-in-game" disabled title="Store this map in the browser so the web game uses it instead of the original">Use in game</button>
+        <button id="revert" disabled title="Reload the original file from the game folder (and stop using the edited map in the game)">Revert to original</button>
+        <span class="sep"></span>
+        <button id="undo" disabled title="Ctrl+Z">Undo</button>
+        <button id="redo" disabled title="Ctrl+Y">Redo</button>
+        <span class="sep"></span>
+        <label><input type="checkbox" id="l-terrain" checked /> Terrain</label>
+        <label><input type="checkbox" id="l-grid" checked /> Grid</label>
+        <label><input type="checkbox" id="l-cells" /> Cell flags</label>
+        <label><input type="checkbox" id="l-labels" checked /> Labels</label>
+        <label><input type="checkbox" id="snap" /> Snap 64</label>
+        <span id="game-state"></span>
+    </header>
+    <main>
+        <div id="view">
+            <canvas id="map"></canvas>
+            <div id="hint">Wheel: zoom · drag: pan / move object · right-drag: measure (Esc clears) · Del: delete · arrows: nudge · Home: fit</div>
+            <div id="status"></div>
+        </div>
+        <aside id="side">
+            <nav id="tabs">
+                <button data-tab="objects" class="active">Objects</button>
+                <button data-tab="names">Names</button>
+                <button data-tab="flights">Flights</button>
+                <button data-tab="cells">Grid</button>
+                <button data-tab="file">File</button>
+            </nav>
+            <section id="tab-objects" class="tab">
+                <div class="row">
+                    <select id="add-section">
+                        <option value="ground">ground unit (SAM site / ship)</option>
+                        <option value="site" selected>site (waypoint / patrol)</option>
+                        <option value="base">home base candidate</option>
+                    </select>
+                    <button id="add">Add at view centre</button>
+                </div>
+                <div id="obj-editor"></div>
+                <div id="obj-list"></div>
+            </section>
+            <section id="tab-names" class="tab" hidden>
+                <p class="note">Place names (unitRef) and object type names (objectIdx &amp; 0x7f) share this table. START reads the first 100 entries, at most 750 bytes in all.</p>
+                <div id="names-usage"></div>
+                <div id="names"></div>
+            </section>
+            <section id="tab-flights" class="tab" hidden>
+                <p class="note">Flight-unit templates. START positions each unit at a base when it generates a mission; only the plane type and flags come from the file.</p>
+                <div id="flights"></div>
+            </section>
+            <section id="tab-cells" class="tab" hidden>
+                <p class="note">16×16 cells of 2048 map units (32 game km). Click a cell on the map to edit it. Bits 0-1 set: START never places a random target in the cell. Bit 4: cleared at random by the difficulty roll.</p>
+                <div id="cell-editor"></div>
+            </section>
+            <section id="tab-file" class="tab" hidden>
+                <div id="file-info"></div>
+                <h3>Checks</h3>
+                <div id="issues"></div>
+            </section>
+        </aside>
+    </main>
+    <script type="module" src="/src/tools/wld/editor.ts"></script>
+</body>
+</html>
