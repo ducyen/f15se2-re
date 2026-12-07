@@ -281,6 +281,7 @@ export class Session {
             ? { x: s.terrain.x, y: s.terrain.y, z: s.terrain.z, heading: -s.angleX, pitch: s.angleY, roll: s.angleZ }
             : { x: 0, y: 0, z: 0, heading: -s.angleX, pitch: s.angleY, roll: s.angleZ };
         const cx = (s.left + s.right) / 2;
+        this.world.scaleShift = s.scaleShift;
         this.world.setProjection(this.resolution.x, this.resolution.y, s.centerY, s.main ? 159 : cx);
         const relative: RelativeObject[] = [];
         for (const o of s.objects) {

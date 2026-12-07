@@ -105,6 +105,8 @@ export class WorldRenderer {
     private cmds: DrawCmd[] = [];
     private sorted: DrawCmd[] = [];
     readonly lodThresholds = new Int32Array(8);
+    /** g_extraScaleShift of the scene being drawn: magnifies the view and scales LOD distances down. */
+    scaleShift = 0;
     private maxDistance = 0;
     spinAngle = 0;
     /** Replacement for a tile object whose shape byte has bit 7 set (eg3dmap lookupTileEntry). */
@@ -150,7 +152,8 @@ export class WorldRenderer {
      */
     setProjection(width: number, height: number, centerY: number, centerX = 159) {
         const k = width / 320;
-        const fx = 256 * k, fy = 192 * k;
+        const z = 1 << this.scaleShift; // projectVertexToScreen: depth >> g_extraScaleShift
+        const fx = 256 * k * z, fy = 192 * k * z;
         const cx = centerX * k, cy = centerY * k;
         const n = this.near, f = 4e6;
         const m = new THREE.Matrix4();
@@ -323,7 +326,7 @@ export class WorldRenderer {
         if (!shape) return;
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
-        const body = selectLod(shape.root, c.dist, this.lodThresholds);
+        const body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
         const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, null, c.depth);
         if (!cmd) return;
         if (!body.sortFlag && onGround) this.cmds.push(cmd);
@@ -338,7 +341,7 @@ export class WorldRenderer {
         const rz = (d.z - view.z) / d.scale;
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
-        const body = selectLod(shape.root, c.dist, this.lodThresholds);
+        const body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
         const q = new THREE.Quaternion().setFromEuler(
             new THREE.Euler(d.pitch * ANGLE_TO_RAD, -d.heading * ANGLE_TO_RAD, -d.roll * ANGLE_TO_RAD, 'YXZ')
         );
@@ -350,7 +353,7 @@ export class WorldRenderer {
         const rx = r.x / r.scale, ry = r.y / r.scale, rz = r.z / r.scale;
         const c = this.cull(rx, ry, rz, r.shape.renderMode, settings.hudVisible);
         if (!c) return;
-        const body = selectLod(r.shape.root, c.dist, this.lodThresholds);
+        const body = selectLod(r.shape.root, c.dist >> this.scaleShift, this.lodThresholds);
         const q = r.heading || r.pitch || r.roll
             ? new THREE.Quaternion().setFromEuler(new THREE.Euler(r.pitch * ANGLE_TO_RAD, -r.heading * ANGLE_TO_RAD, -r.roll * ANGLE_TO_RAD, 'YXZ'))
             : null;

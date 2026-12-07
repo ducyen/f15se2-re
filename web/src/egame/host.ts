@@ -68,6 +68,8 @@ export interface Scene3D {
     objects: SceneObject[];
     /** true for the main view (layer 0), false for an inset (layer 2). */
     main: boolean;
+    /** g_extraScaleShift while the scene was set up (target view: 2, a 4x zoom). */
+    scaleShift: number;
 }
 
 class Host {
