@@ -35,7 +35,7 @@ host.onFileSaved = (name, data) => {
 
 /** The menu settings are remembered between visits. */
 const SETTINGS_KEY = 'f15se2.settings';
-const SETTINGS = ['theater', 'difficulty', 'res', 'detail', 'sound'];
+const SETTINGS = ['theater', 'difficulty', 'res', 'detail', 'sound', 'engine'];
 function restoreSettings() {
     let saved: Record<string, string> = {};
     try {
@@ -57,6 +57,7 @@ const audio = new GameAudio();
 host.audio = audio;
 /** Audio can only start from a user gesture (the PLAY / QUICK MISSION click). */
 function startAudio(f: GameFiles): Promise<void> {
+    audio.engineLoop = $<HTMLSelectElement>('engine').value === '1';
     return audio.start(f, $<HTMLSelectElement>('sound').value as SoundDevice).catch(e => console.warn('audio', e));
 }
 let session: Session | null = null;

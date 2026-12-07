@@ -148,7 +148,8 @@ export const gfx_setColor = (c: number) => gfx.setColor(c);
 export const gfx_setBlitOffset = (o: number) => gfx.setBlitOffset(o);
 /** slot 0x18: blitOffset from a register; only used to reset after rasterizing. */
 export const gfx_setBlitOffset2 = () => gfx.setBlitOffset(0);
-export const gfx_calcRowAddr = (y: number, x: number) => gfx.calcRowAddr(x, y);
+/** Slot 0x3e: MGRAPHIC takes the column first (see gfx_impl.c). */
+export const gfx_calcRowAddr = (col: number, row: number) => gfx.calcRowAddr(col, row);
 export const gfx_copyRect = (sp: number, sx: number, sy: number, dp: number, dx: number, dy: number, w: number, h: number) => gfx.copyRect(sp, sx, sy, dp, dx, dy, w, h);
 export const gfx_switchColor = (desc: CPtr, x1: number, y1: number, x2: number, y2: number, oc: number, nc: number) => gfx.switchColor(paramBlock(desc), x1, y1, x2, y2, oc, nc);
 export function gfx_drawString(desc: CPtr, s: CPtr, _len?: number) {

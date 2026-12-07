@@ -41,6 +41,11 @@ export class GameAudio implements AudioSink {
     private driver: DriverSound | null = null;
     private driverDevice: SoundDevice | null = null;
     device: SoundDevice = 'synth';
+    /**
+     * Mix the recorded engine loops in with a driver too: ASOUND and TSOUND set
+     * their engine channel 40 dB or more below the effects, so it is barely audible.
+     */
+    engineLoop = true;
     private analyser: AnalyserNode | null = null;
 
     /** Log the driver's state (debugging). */
@@ -136,14 +141,14 @@ export class GameAudio implements AudioSink {
     keyWaiting(avail: boolean) { this.driver?.key(avail); }
 
     drone(on: boolean) {
-        if (this.driver) { this.driver.drone(on); return; }
+        if (this.driver) { this.driver.drone(on); if (!this.engineLoop) return; }
         if (on === this.droneOn) return;
         this.droneOn = on;
         this.updateEngine();
     }
 
     engine(knots: number, thrust: number) {
-        if (this.driver) { this.driver.engine(knots, thrust); return; }
+        if (this.driver) { this.driver.engine(knots, thrust); if (!this.engineLoop) return; }
         this.knots = knots;
         this.thrust = thrust;
         this.updateEngine();
