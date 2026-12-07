@@ -94,12 +94,12 @@ export function fileData(h: number): Uint8Array | undefined {
 
 // ---------------------------------------------------------------- DOS / BIOS
 const noop = (..._a: unknown[]) => 0;
-export const audio_setup = noop;
-export const audio_shutdown = noop;
+export const audio_setup = (_seg = 0, _n = 0) => { host.audio?.setup?.(true); return 0; };
+export const audio_shutdown = () => { host.audio?.shutdown?.(); return 0; };
 export const installCBreakHandler = noop;
 export const restoreCbreakHandler = noop;
-export const setTimerIrqHandler = noop;
-export const restoreTimerIrqHandler = noop;
+export const setTimerIrqHandler = () => { host.audio?.timer?.(true, true); return 0; };
+export const restoreTimerIrqHandler = () => { host.audio?.timer?.(false, true); return 0; };
 export const setupOverlaySlots = noop;
 export const copyJoystickData = noop;
 export const misc_readJoystick = noop;

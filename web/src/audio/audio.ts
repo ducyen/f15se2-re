@@ -5,9 +5,12 @@
  *   player's F15DGTL.BIN: unsigned 8-bit PCM, four clips that each fade in from
  *   and out to 0. playVoiceCue passes a byte offset into a word table (0, 2, 4),
  *   so cue n is clip n / 2. The clip ends are EGAME's voiceCueThresholds.
- * - Sound effects (audio_playSound ids) are synthesised with Web Audio; the
- *   original drivers (NSOUND/ASOUND/TSOUND) are not ported. The ids, from their
- *   call sites in egame:
+ * - With device 'adlib', 'tandy' or 'speaker' the calls go to the player's own
+ *   driver (ASOUND/TSOUND/ISOUND.EXE) running in an emulated PC (driverSound.ts);
+ *   that is the original music and effects. Everything below is the 'synth'
+ *   fallback.
+ * - Sound effects (audio_playSound ids) are synthesised with Web Audio. The
+ *   ids, from their call sites in egame:
  *     0 large explosion (ground target destroyed, crash, bomb damage)
  *     2 explosion (aircraft destroyed, missile hit, ejection)
  *     4 gun burst            6 enemy missile launch      10 missile approach beep
@@ -18,7 +21,9 @@
  * - The engine drone uses two engine loops whose rate and gain follow thrust
  *   and airspeed (audio_setEnginePitch), switched by audio_engineDroneOn/Off.
  */
+import type { GameFiles } from '../data/gameFiles';
 import type { AudioSink } from '../egame/host';
+import { DRIVER_FILES, DriverSound, type SoundDevice } from './driverSound';
 
 const VOICE_RATE = 8000;
 const VOICE_ENDS = [0x31f3, 0x4796, 0x5c92];
@@ -33,7 +38,47 @@ export class GameAudio implements AudioSink {
     private knots = 0;
     private thrust = 0;
     private noiseBuf: AudioBuffer | null = null;
+    private driver: DriverSound | null = null;
+    private driverDevice: SoundDevice | null = null;
+    device: SoundDevice = 'synth';
+    private analyser: AnalyserNode | null = null;
+
+    /** Log the driver's state (debugging). */
+    driverStat() { this.driver?.stat(); }
+
+    /** Current output peak (debugging: f15audio().peak() in the console). */
+    peak(): number {
+        if (!this.analyser) return 0;
+        const d = new Float32Array(this.analyser.fftSize);
+        this.analyser.getFloatTimeDomainData(d);
+        return d.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    }
     enabled = true;
+
+    get pcSpeaker() { return this.driver !== null && this.device === 'speaker'; }
+
+    /** Start audio with the chosen device; must be called from a user gesture. */
+    async start(files: GameFiles, device: SoundDevice) {
+        const voice = files.has('F15DGTL.BIN') ? files.get('F15DGTL.BIN') : undefined;
+        const driverFile = DRIVER_FILES[device];
+        this.device = driverFile && files.has(driverFile) ? device : device === 'off' ? 'off' : 'synth';
+        this.enabled = this.device !== 'off';
+        await this.resume(voice);
+        if (this.driverDevice !== this.device) {
+            this.driver?.dispose();
+            this.driver = null;
+            this.driverDevice = null;
+            if (driverFile && this.device === device) {
+                try {
+                    this.driver = await DriverSound.create(this.ctx!, this.master!, files.get(driverFile), voice);
+                    this.driverDevice = device;
+                } catch (e) {
+                    console.warn('sound driver unavailable, using synthesised sound', e);
+                    this.device = 'synth';
+                }
+            }
+        }
+    }
 
     /** Start audio; must be called from a user gesture. */
     async resume(voiceFile?: Uint8Array) {
@@ -41,6 +86,8 @@ export class GameAudio implements AudioSink {
             this.ctx = new AudioContext();
             this.master = new GainNode(this.ctx, { gain: 0.6 });
             this.master.connect(this.ctx.destination);
+            this.analyser = new AnalyserNode(this.ctx, { fftSize: 2048 });
+            this.master.connect(this.analyser);
             const n = this.ctx.sampleRate * 2;
             this.noiseBuf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
             const d = this.noiseBuf.getChannelData(0);
@@ -82,13 +129,21 @@ export class GameAudio implements AudioSink {
     }
 
     // ---------------------------------------------------------------- AudioSink
+    setup(egame: boolean) { this.driver?.setup(egame); }
+    shutdown() { this.driver?.shutdown(); }
+    timer(on: boolean, egame: boolean) { this.driver?.timer(on, egame); }
+    intro() { return this.driver ? this.driver.intro() : Promise.resolve(); }
+    keyWaiting(avail: boolean) { this.driver?.key(avail); }
+
     drone(on: boolean) {
+        if (this.driver) { this.driver.drone(on); return; }
         if (on === this.droneOn) return;
         this.droneOn = on;
         this.updateEngine();
     }
 
     engine(knots: number, thrust: number) {
+        if (this.driver) { this.driver.engine(knots, thrust); return; }
         this.knots = knots;
         this.thrust = thrust;
         this.updateEngine();
@@ -96,6 +151,7 @@ export class GameAudio implements AudioSink {
 
     /** Silence everything that keeps playing (the engine drone) when a mission ends. */
     stop() {
+        this.driver?.drone(false);
         this.droneOn = false;
         this.updateEngine();
         this.voice?.stop();
@@ -103,6 +159,7 @@ export class GameAudio implements AudioSink {
     }
 
     sample(n: number) {
+        if (this.driver) { this.driver.sample(n); return; }
         const buf = this.voices[n >> 1];
         if (!this.ctx || !this.enabled || !buf) return;
         this.voice?.stop();
@@ -113,6 +170,7 @@ export class GameAudio implements AudioSink {
     }
 
     effect(id: number) {
+        if (this.driver) { this.driver.effect(id); return; }
         if (!this.ctx || !this.enabled) return;
         switch (id) {
             case 0: // large explosion

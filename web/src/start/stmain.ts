@@ -15,7 +15,7 @@ import { askRepeatMission, checkDiskA, clearKeybuf, missionDecode, missionSelect
 import { pilotSelect } from './stpilot';
 import { allocBuffer } from './stalloc';
 import { seedRandom } from './strand';
-import { getch, gfx_getBufSize, gfx_setDac, misc_checkKeyBuf, misc_getKey, openShowPic, startTimerTick, stHost, waitTick } from './stext';
+import { audio_playIntro, audio_setup, audio_shutdown, restoreTimerIrqHandler, setTimerIrqHandler, getch, gfx_getBufSize, gfx_setDac, misc_checkKeyBuf, misc_getKey, openShowPic, startTimerTick, stHost, waitTick } from './stext';
 
 const NUM_THEATERS = 4;
 const MAX_DIFFICULTY = 3;
@@ -50,12 +50,15 @@ export async function runStart(needSplash: boolean): Promise<number> {
         D.page1Ptr = pageSeg(1);
         c.gfxModeNum = 3;
         gfx_setDac(0);
+        audio_shutdown();
+        audio_setup(0, 0);
 
         if (needSplash) {
             g.campaignProgress = 1;
             g.difficulty = 0xffff;
             g.theater = 0xffff;
             await openShowPic('labs.pic', 0);
+            setTimerIrqHandler();
             for (D.timerCounter = 0; D.timerCounter < MPS_TIMEOUT; ) {
                 if ((await misc_checkKeyBuf()) === 0) {
                     await misc_getKey();
@@ -76,6 +79,11 @@ export async function runStart(needSplash: boolean): Promise<number> {
             await openShowPic('title16.pic', 0);
             gfx_setDac(4);
             await waitMdaCgaStatus(4);
+            // the PC speaker driver times the tune itself, the others run from the timer interrupt
+            const isPcSpeaker = host.audio?.pcSpeaker === true;
+            if (isPcSpeaker) restoreTimerIrqHandler();
+            await audio_playIntro();
+            if (!isPcSpeaker) restoreTimerIrqHandler();
             gfx_setDac(0);
             await getch();
         }

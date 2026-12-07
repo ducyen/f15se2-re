@@ -1,4 +1,5 @@
 import { GameAudio } from './audio/audio';
+import type { SoundDevice } from './audio/driverSound';
 import { GameFiles, REQUIRED_FILES, THEATERS, theaterAvailable } from './data/gameFiles';
 import { comm, COMM_SIZE } from './egame/comm';
 import { host } from './egame/host';
@@ -34,7 +35,7 @@ host.onFileSaved = (name, data) => {
 
 /** The menu settings are remembered between visits. */
 const SETTINGS_KEY = 'f15se2.settings';
-const SETTINGS = ['theater', 'difficulty', 'res', 'detail'];
+const SETTINGS = ['theater', 'difficulty', 'res', 'detail', 'sound'];
 function restoreSettings() {
     let saved: Record<string, string> = {};
     try {
@@ -55,8 +56,8 @@ let files: GameFiles | null = null;
 const audio = new GameAudio();
 host.audio = audio;
 /** Audio can only start from a user gesture (the PLAY / QUICK MISSION click). */
-function startAudio(f: GameFiles) {
-    void audio.resume(f.has('F15DGTL.BIN') ? f.get('F15DGTL.BIN') : undefined);
+function startAudio(f: GameFiles): Promise<void> {
+    return audio.start(f, $<HTMLSelectElement>('sound').value as SoundDevice).catch(e => console.warn('audio', e));
 }
 let session: Session | null = null;
 
@@ -84,9 +85,9 @@ $<HTMLInputElement>('pick').addEventListener('change', async e => {
     if (list) useFiles(await GameFiles.fromFileList(list));
 });
 
-$('fly').addEventListener('click', () => {
+$('fly').addEventListener('click', async () => {
     if (!files) return;
-    startAudio(files);
+    await startAudio(files);
     const t = THEATERS.find(x => x.index === Number(theaterSel.value))!;
     menu.hidden = true;
     try {
@@ -157,8 +158,8 @@ async function playGame(f: GameFiles) {
 
 $('play').addEventListener('click', () => {
     if (!files) return;
-    startAudio(files);
-    void playGame(files);
+    const f = files;
+    void startAudio(f).then(() => playGame(f));
 });
 
 void GameFiles.fromDevServer().then(f => {
@@ -168,3 +169,4 @@ void GameFiles.fromDevServer().then(f => {
 
 // expose for debugging in the console
 (window as unknown as { f15: () => Session | null }).f15 = () => session;
+(window as unknown as { f15audio: () => GameAudio }).f15audio = () => audio;

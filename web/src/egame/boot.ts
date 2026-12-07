@@ -12,7 +12,7 @@ import { missionGenerate } from '../start/stgen';
 import { finishStart, reloadDataSegment } from '../start/stmain';
 import { comm, COMM_SIZE } from './comm';
 import { D, mem as egMem } from './egdata.generated';
-import { setupInstrumentLayoutFar } from './egext';
+import { audio_setup, audio_shutdown, restoreTimerIrqHandler, setTimerIrqHandler, setupInstrumentLayoutFar } from './egext';
 import { setInt9Handler } from './eginput';
 import { drawCockpit } from './egmain';
 import { moveDataFar } from './egframe';
@@ -84,6 +84,10 @@ export function startEgame(files: GameFiles) {
     D.gfxBufPtr = c.gfxInitResult;
     setupInstrumentLayoutFar();
     drawCockpit();
+    // runGameSession up to runGameLoop
+    audio_shutdown();
+    audio_setup(0, 0);
+    setTimerIrqHandler();
     setInt9Handler();
 }
 
@@ -93,6 +97,8 @@ export function finishEgame() {
     moveDataFar();
     restoreInt9Handler();
     host.audio?.drone(false);
+    restoreTimerIrqHandler();
+    audio_shutdown();
 }
 
 /** The timer interrupt rate: advanceFrameTick runs once per VGA retrace. */

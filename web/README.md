@@ -39,6 +39,17 @@ gamepad: left stick flies, A missile, B gun, X chaff, Y flare, LB/RB throttle,
 Back view, Start pause; in the menus the stick or d-pad moves and A selects.
 Settings and the pilot roster are kept in localStorage.
 
+## Sound
+
+The Sound setting picks one of the game's own drivers from your folder:
+AdLib (ASOUND.EXE), Tandy (TSOUND.EXE) or PC speaker (ISOUND.EXE). The
+driver runs unmodified in a small emulated PC in an AudioWorklet
+(`src/sound/`: an 8086 interpreter, an OPL2, an SN76496, the 8253 timer and
+the speaker), so the title tune and the effects are the original ones; no
+driver code is part of this repository. "Synthesised" uses Web Audio effects
+instead. `tools/sndrender.ts` renders a driver to a WAV file and
+`tools/sndtrace.ts` logs its port and interrupt traffic.
+
 ## Credits
 
 `public/audio/engine-loop-0{1,2}.ogg` come from

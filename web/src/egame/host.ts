@@ -16,6 +16,17 @@ export interface AudioSink {
     drone(on: boolean): void;
     /** audio_setEnginePitch. */
     engine(knots: number, thrust: number): void;
+    /** audio_setup (egame: EGAME's call, with the digitised samples) and audio_shutdown. */
+    setup?(egame: boolean): void;
+    shutdown?(): void;
+    /** setTimerIrqHandler / restoreTimerIrqHandler: the timer interrupt that ticks the driver. */
+    timer?(on: boolean, egame: boolean): void;
+    /** audio_playIntro: resolves when the driver returns. */
+    intro?(): Promise<void>;
+    /** Tell the driver whether a key is waiting (the intro polls INT 16h). */
+    keyWaiting?(avail: boolean): void;
+    /** True when a PC speaker driver is active (START stops its timer before the intro). */
+    readonly pcSpeaker?: boolean;
 }
 
 /** One object handed to the rasterizer (projectSceneObject). */

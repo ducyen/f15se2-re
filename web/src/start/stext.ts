@@ -90,16 +90,35 @@ export const pollJoystick = noop;
 export const copyJoystickData = noop;
 export const installCBreakHandler = noop;
 export const restoreCbreakHandler = noop;
-export const setTimerIrqHandler = noop;
-export const restoreTimerIrqHandler = noop;
+/** The timer interrupt also ticks the sound driver (increaseTimerCounters → audio_timerTick). */
+export const setTimerIrqHandler = () => { host.audio?.timer?.(true, false); return 0; };
+export const restoreTimerIrqHandler = () => { host.audio?.timer?.(false, false); return 0; };
 export const setupOverlaySlots = noop;
 export const intDispatch = noop;
 export const inp = (_port: number) => 0;
 /** FCB search for the write-protected original disk: the roster is always saved here. */
 export const doFcbSearch = () => 1;
-export const audio_setup = noop;
-export const audio_shutdown = noop;
-export const audio_playIntro = async () => {};
+export const audio_setup = (_seg = 0, _n = 0) => { host.audio?.setup?.(false); return 0; };
+export const audio_shutdown = () => { host.audio?.shutdown?.(); return 0; };
+/**
+ * audio_playIntro: the drivers play the title tune until a key is pressed (they
+ * poll INT 16h without reading the key) or the tune ends.
+ */
+export async function audio_playIntro() {
+    const a = host.audio;
+    if (!a?.intro) return 0;
+    let done = false;
+    const p = a.intro().then(() => { done = true; });
+    let waiting = false;
+    while (!done) {
+        const avail = host.keyQueue.length > 0;
+        if (avail !== waiting) { a.keyWaiting?.(avail); waiting = avail; }
+        await waitTick();
+    }
+    await p;
+    a.keyWaiting?.(false);
+    return 0;
+}
 
 // ---------------------------------------------------------------- MGRAPHIC slots
 export const gfx_allocPage = (n: number) => pageSeg(n);

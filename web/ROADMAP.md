@@ -49,7 +49,8 @@ audio_setEnginePitch) go to `src/audio/audio.ts`.
 - [x] Voice cues: the original digitised clips from the player's F15DGTL.BIN (8-bit PCM; the 8 kHz rate is a guess).
 - [x] Every `makeSound` id mapped from its call sites (explosions, gun, launches, warnings, gear, touchdown, catapult, ejection) to a synthesised effect.
 - [x] Engine drone following thrust and airspeed.
-- [ ] Optional: the original PC speaker / AdLib / Tandy effects by porting the sound drivers (NSOUND/ASOUND/TSOUND), and START's intro tune.
+- [x] The original music and effects: the player's own ASOUND (AdLib), TSOUND (Tandy) or ISOUND (PC speaker) driver runs in an emulated PC in an AudioWorklet (`src/sound/`: 8086 interpreter, OPL2, SN76496, 8253 timer and speaker). START's title tune plays until a key is pressed, as on DOS. "Synthesised" keeps the Web Audio effects above.
+- [ ] Listen side by side with DOSBox: OPL2 envelope rates and the rhythm section are written from the chip documentation, not measured.
 
 ## M6: Polish and release
 - [x] Sky bands are straight lines parallel to the horizon (they curved with the view angle).
