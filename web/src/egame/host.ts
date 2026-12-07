@@ -78,6 +78,8 @@ class Host {
     /** BIOS keyboard buffer: scancode << 8 | ascii. */
     readonly keyQueue: number[] = [];
     paletteDirty = true;
+    /** gfx_setDac: which of the driver's 16-colour DAC sets is loaded (EGAME picks 1: colour 5 black). */
+    dacPalette = 0;
     /** World units per model unit for the next projectSceneObject (drawWorldObject). */
     objScale = 1;
     fadeSteps = 12;

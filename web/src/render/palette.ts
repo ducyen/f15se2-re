@@ -12,9 +12,10 @@ import { DAC_GROUND_SRC, DAC_VALUES_1, DAC_VALUES_DAY, DAC_VALUES_NIGHT, EGA_PAL
 const expand6 = (v: number) => ((v & 0x3f) << 2) | ((v & 0x3f) >> 4);
 
 /** Returns 256 RGBA entries. */
-export function buildPalette(night: boolean, horizonGroundColor: number): Uint8Array {
+/** `dac` picks the driver's 16-colour set for 0..15 (gfx_setDac). */
+export function buildPalette(night: boolean, horizonGroundColor: number, dac = 0): Uint8Array {
     const rgb = new Uint8Array(256 * 3);
-    rgb.set(EGA_PALETTES.subarray(0, 48), 0);
+    rgb.set(EGA_PALETTES.subarray(dac * 48, dac * 48 + 48), 0);
     rgb.set(DAC_VALUES_1, 0x10 * 3);
     const hi = new Uint8Array(night ? DAC_VALUES_NIGHT : DAC_VALUES_DAY);
     if (!night && horizonGroundColor !== 2) hi.set(DAC_GROUND_SRC, 0x30);

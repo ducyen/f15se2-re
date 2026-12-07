@@ -9,6 +9,13 @@ import { X } from './egext';
 
 let lib: ShapeLibrary | null = null;
 
+/** The Y and Z pools are word arrays the data generator typed as bytes: read them as int16. */
+function words(b: Uint8Array): Int16Array {
+    const out = new Int16Array(b.length >> 1);
+    for (let i = 0; i < out.length; i++) out[i] = (b[2 * i] | (b[2 * i + 1] << 8)) << 16 >> 16;
+    return out;
+}
+
 /** Build the library once the loaders (load15Flt3d3, load3DAll) have filled the segment. */
 export function buildWorldShapes(): ShapeLibrary {
     const n = Math.max(0, D.size3d3 + 2);
@@ -21,8 +28,8 @@ export function buildWorldShapes(): ShapeLibrary {
         refY: D.buf3d3_2.slice(),
         refZ: D.buf3d3_3.slice(),
         poolX: new Int16Array(D.g_replayLog.vertexX),
-        poolY: new Int16Array(D.g_modelVertY),
-        poolZ: new Int16Array(D.g_modelVertZ)
+        poolY: words(D.g_modelVertY),
+        poolZ: words(D.g_modelVertZ)
     });
     return lib;
 }

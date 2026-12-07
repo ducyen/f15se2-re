@@ -132,7 +132,9 @@ export const gfx_waitRetrace = noop;
 export const gfx_flipPage = noop;
 export const gfx_getModeFlag = () => 1;
 export const gfx_getModecode = () => 3;
-export function gfx_setDac(_palIdx: number) {
+export function gfx_setDac(palIdx: number) {
+    if ((palIdx & 0xffff) > 4) return;
+    host.dacPalette = palIdx;
     host.paletteDirty = true;
 }
 export const gfx_setFadeSteps = (n: number) => {
@@ -161,7 +163,7 @@ export function gfx_blitSpriteClipped(p: CPtr) {
     gfx.blitSprite(paramBlock(p));
 }
 export function gfx_blitSpriteOpaque(p: CPtr) {
-    gfx.blitSprite(paramBlock(p), true);
+    gfx.blitSprite(paramBlock(p));
 }
 
 /** View an int16 parameter block at any pointer as a mutable array. */

@@ -245,11 +245,11 @@ export class Session {
 
     private updatePalette() {
         const night = D.g_nightMode !== 0;
-        const key = `${night}:${D.g_horizonGroundColor}:${gfx.fireColor}`;
+        const key = `${night}:${D.g_horizonGroundColor}:${gfx.fireColor}:${host.dacPalette}`;
         if (key === this.paletteKey && !host.paletteDirty) return;
         this.paletteKey = key;
         host.paletteDirty = false;
-        const pal = buildPalette(night, D.g_horizonGroundColor);
+        const pal = buildPalette(night, D.g_horizonGroundColor, host.dacPalette);
         // gfx_dacCycle: the pulsing fire colour in DAC 0x8d, 0x9d .. 0xfd and 0x0d
         const f = gfx.fireColor * 4;
         for (let k = 0; k < 9; k++) pal.copyWithin(((0x8d + 0x10 * k) & 0xff) * 4, f, f + 3);

@@ -212,8 +212,11 @@ export class Gfx {
         }
     }
 
-    /** Slot 0x11: transparent sprite copy. b = [srcSeg, srcX, srcY, dstPage, dstX, dstY, w, h]. */
-    blitSprite(b: ParamBlock, opaque = false) {
+    /**
+     * Slot 0x11 (and 0x49, the "opaque" entry, which jumps to the same core): sprite
+     * copy that always skips colour 0. b = [srcSeg, srcX, srcY, dstPage, dstX, dstY, w, h].
+     */
+    blitSprite(b: ParamBlock) {
         const src = this.pages[segPage(b[0])], dstN = b[3] & 0xf;
         if (!src || dstN >= this.pages.length) return;
         const dst = this.pages[dstN], dl = this.layers[dstN];
@@ -222,7 +225,7 @@ export class Gfx {
             const so = (b[2] + r) * 320 + b[1], dof = (b[5] + r) * 320 + b[4];
             for (let c = 0; c < w; c++) {
                 const px = src[so + c];
-                if ((px || opaque) && dof + c >= 0 && dof + c < PAGE_SIZE) {
+                if (px && dof + c >= 0 && dof + c < PAGE_SIZE) {
                     dst[dof + c] = px;
                     dl[dof + c] = LAYER_PAGE;
                 }
@@ -378,6 +381,50 @@ export class Gfx {
                 const a = Math.max(0, Math.round(xsAt[k])), b = Math.min(maxX, Math.round(xsAt[k + 1]));
                 const py = y + vy;
                 if (py < 0 || py > 199) continue;
+                for (let x = a; x <= b; x++) {
+                    const px = x + vx;
+                    if (px >= 0 && px <= 319) this.put(p, l, py * 320 + px, c);
+                }
+            }
+        }
+    }
+
+    /**
+     * Span-fill a face given as an unordered set of edges (segments a→b), as the
+     * original's face fill does: every row is filled between pairs of edge
+     * crossings, so the edge order and direction do not matter.
+     */
+    fillEdges(xa: ArrayLike<number>, ya: ArrayLike<number>, xb: ArrayLike<number>, yb: ArrayLike<number>, n: number, maxX: number, maxY: number) {
+        let minY = Infinity, maxYp = -Infinity;
+        for (let i = 0; i < n; i++) {
+            minY = Math.min(minY, ya[i], yb[i]);
+            maxYp = Math.max(maxYp, ya[i], yb[i]);
+        }
+        const y0 = Math.max(0, Math.ceil(minY)), y1 = Math.min(maxY, Math.floor(maxYp));
+        const vx = this.blitOffset % 320, vy = Math.floor(this.blitOffset / 320);
+        const p = this.page, l = this.layer, c = this.fillColor;
+        const xsAt: number[] = [];
+        for (let y = y0; y <= y1; y++) {
+            xsAt.length = 0;
+            for (let i = 0; i < n; i++) {
+                const y_a = ya[i], y_b = yb[i];
+                if (y_a === y_b) continue;
+                if ((y >= y_a && y < y_b) || (y >= y_b && y < y_a)) xsAt.push(xa[i] + ((y - y_a) * (xb[i] - xa[i])) / (y_b - y_a));
+            }
+            if (xsAt.length < 2) {
+                let lo = Infinity, hi = -Infinity;
+                for (let i = 0; i < n; i++) {
+                    if (ya[i] === y) { lo = Math.min(lo, xa[i]); hi = Math.max(hi, xa[i]); }
+                    if (yb[i] === y) { lo = Math.min(lo, xb[i]); hi = Math.max(hi, xb[i]); }
+                }
+                if (lo <= hi) xsAt.push(lo, hi);
+                else continue;
+            }
+            xsAt.sort((a, b) => a - b);
+            const py = y + vy;
+            if (py < 0 || py > 199) continue;
+            for (let k = 0; k + 1 < xsAt.length; k += 2) {
+                const a = Math.max(0, Math.round(xsAt[k])), b = Math.min(maxX, Math.round(xsAt[k + 1]));
                 for (let x = a; x <= b; x++) {
                     const px = x + vx;
                     if (px >= 0 && px <= 319) this.put(p, l, py * 320 + px, c);

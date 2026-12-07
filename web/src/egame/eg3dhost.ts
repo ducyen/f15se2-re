@@ -7,7 +7,7 @@
  */
 import { gfx } from '../c/gfx';
 import { type CPtr, i16, peek_i16, poke_i16 } from '../c/cstd';
-import { selectLod, type ShapeBody, type ShapeNode } from '../model/shape';
+import { orderRuns, selectLod, type ShapeBody, type ShapeNode } from '../model/shape';
 import { D } from './egdata.generated';
 import { host, type Scene3D } from './host';
 import { worldShapes } from './world3d';
@@ -195,16 +195,18 @@ export function drawMapTileObject(offset: number, screenX: number, screenY: numb
     const drawPrim = (p: any) => {
         if (p.type === 'face') {
             if (!(mask & (1 << p.planeBit))) return;
-            const xs: number[] = [], ys: number[] = [];
+            if (p.color === 0xff) return; // renderPrimitiveCommand: colour 0xff = no fill
+            // span fill between the face's edges, whatever their order and direction
+            const xa: number[] = [], ya: number[] = [], xb: number[] = [], yb: number[] = [];
             for (const e of p.edges) {
                 const ed = body.edges[e];
                 if (!ed) continue;
-                xs.push(vx[ed.a]);
-                ys.push(vy[ed.a]);
+                xa.push(vx[ed.a]); ya.push(vy[ed.a]);
+                xb.push(vx[ed.b]); yb.push(vy[ed.b]);
             }
             gfx.setColor((lut[p.color] + shade) & 0xff);
-            if (xs.length >= 3) gfx.fillPolygon(xs, ys, xs.length, D.g_clipMaxX, D.g_clipMaxY);
-            else if (xs.length === 2) gfx.drawLineClipped(xs[0], ys[0], xs[1], ys[1], D.g_clipMaxX, D.g_clipMaxY);
+            if (xa.length >= 2) gfx.fillEdges(xa, ya, xb, yb, xa.length, D.g_clipMaxX, D.g_clipMaxY);
+            else if (xa.length === 1) gfx.drawLineClipped(xa[0], ya[0], xb[0], yb[0], D.g_clipMaxX, D.g_clipMaxY);
         } else {
             if (p.mask && !(p.mask & mask)) return;
             const ed = body.edges[p.edge];
@@ -214,7 +216,7 @@ export function drawMapTileObject(offset: number, screenX: number, screenY: numb
         }
     };
     if (Array.isArray(body.prims)) body.prims.forEach(drawPrim);
-    else for (const run of body.prims.runs) run.forEach(drawPrim);
+    else for (const ai of orderRuns(body.prims.tree, body.planes.length, mask)) body.prims.runs[ai]?.forEach(drawPrim);
 }
 
 /**
