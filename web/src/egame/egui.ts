@@ -160,8 +160,9 @@ export function projectMapPoint(mapX: number = 0, mapY: number = 0): void {
     let shift: number = 0;
     D.g_projDepth = 0;
     shift = i8(7 - (i8(D.g_radarScopeRange)));
-    scaledX = i16((mapX - D.g_viewX_) >> shift);
-    scaledY = i16((D.g_viewY_ - mapY) >> shift);
+    // 16-bit int: the difference wraps before the shift (grid ends past 0x7fff near the map edge)
+    scaledX = i16(i16(mapX - D.g_viewX_) >> shift);
+    scaledY = i16(i16(D.g_viewY_ - mapY) >> shift);
     D.vtxScratch.vproj.x.lo = cosMul(D.g_ourHead, scaledX) - sinMul(D.g_ourHead, scaledY);
     D.vtxScratch.vproj.y.lo = cosMul(D.g_ourHead, scaledY) + sinMul(D.g_ourHead, scaledX);
     D.vtxScratch.vproj.x.lo = D.vtxScratch.vproj.x.lo + 160;

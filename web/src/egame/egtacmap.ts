@@ -281,12 +281,12 @@ export function zoomOut(): void {
 
 export function mapXToScreen(mapX: number = 0): number {
     mapX = i16(mapX);
-    return i16(((mapX - D.g_mapCenterX) >> (10 - D.g_mapZoomLevel)) + 60);
+    return i16((i16(mapX - D.g_mapCenterX) >> (10 - D.g_mapZoomLevel)) + 60);
 }
 
 export function mapYToScreen(mapY: number = 0): number {
     mapY = i16(mapY);
-    return i16((((((mapY - D.g_mapCenterY) >> (10 - D.g_mapZoomLevel)) * 3) >> 1) >> 1) + 140);
+    return i16(((((i16(mapY - D.g_mapCenterY) >> (10 - D.g_mapZoomLevel)) * 3) >> 1) >> 1) + 140);
 }
 
 export function plotMapObject(mapX: number = 0, mapY: number = 0, color: number = 0, big: number = 0): number {
