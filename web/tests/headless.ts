@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GameFiles } from '../src/data/gameFiles';
 
-export function dataDir(): string | null {
-    if (process.env.F15_DATA_DIR) return process.env.F15_DATA_DIR;
+/** `name` is the variable: F15_DATA_DIR, or F117_DATA_DIR for the F-117A files the model viewer reads. */
+export function dataDir(name = 'F15_DATA_DIR'): string | null {
+    if (process.env[name]) return process.env[name];
     try {
         const env = fs.readFileSync(new URL('../.env.local', import.meta.url), 'utf8');
-        const m = /^F15_DATA_DIR=(.*)$/m.exec(env);
+        const m = new RegExp(`^${name}=(.*)$`, 'm').exec(env);
         return m ? m[1].trim() : null;
     } catch {
         return null;

@@ -48,6 +48,26 @@ editor checks the limits the original programs rely on: 74 objects,
 19 flight units, 100 names and 750 bytes of names. It writes the original
 files back byte for byte (`tests/wld.test.ts`).
 
+## Model viewer
+
+`models.html` (http://localhost:5173/models.html in development) shows the 3D
+shapes of F-15 SE II (`.3D3`) and of F-117A Nighthawk 2.0 (`.3DX`), which uses
+a later version of the same engine. Pick a game folder, or in development set
+`F15_DATA_DIR` and, optionally, `F117_DATA_DIR` (served at `/gamedata117/`).
+
+- The shapes of the flight libraries (`15FLT.3D3`, `STFLT.3DX`) are named from
+  each game's own aircraft and weapon tables (`EGAME.EXE`; `VGAME.EXE`, which is
+  LZEXE-packed): aircraft, missiles, SAMs and bombs.
+- The terrain libraries hold the ground objects, without names.
+- Each LOD can be chosen. By default the primitives are drawn the way the game
+  draws them: only those whose plane faces the eye, in the game's order,
+  without a depth buffer. Both can be switched off.
+- F-117A colours come from one of the 9 palettes of `PALETTES.PAL`. Which one
+  the game uses where is not known yet.
+
+The `.3DX` reader (`src/data/shape3dx.ts`) was worked out from the files alone.
+Its header comment lists the fields that are still not understood.
+
 ## Deploying
 
 `.github/workflows/web-pages.yml` tests and builds the site, and publishes

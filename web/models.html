@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Model viewer — F-15 SE II (.3D3) and F-117A (.3DX)</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/tools/models/viewer.css" />
+</head>
+<body>
+    <header id="bar">
+        <strong>Model viewer</strong>
+        <label>Game <select id="source"></select></label>
+        <label class="button">Game folder…<input type="file" id="pick" webkitdirectory multiple hidden /></label>
+        <label>File <select id="file" disabled></select></label>
+        <label>LOD <select id="lod" disabled></select></label>
+        <label>Palette <select id="palette" disabled></select></label>
+        <span class="sep"></span>
+        <label title="Draw in the game's order without a depth buffer, as the original does"><input type="checkbox" id="painter" checked /> Painter's order</label>
+        <label title="Hide the primitives whose plane faces away from the eye"><input type="checkbox" id="cull" checked /> Plane culling</label>
+        <label title="F-117A primitives behind a 2-byte prefix (lights?)"><input type="checkbox" id="prefixed" checked /> Prefixed prims</label>
+        <label><input type="checkbox" id="wire" /> Edges</label>
+        <label><input type="checkbox" id="axes" /> Axes</label>
+        <label><input type="checkbox" id="spin" /> Turn</label>
+    </header>
+    <main>
+        <div id="view">
+            <div id="hint">Drag: orbit · right-drag: pan · wheel: zoom · ↑/↓: previous / next shape</div>
+            <div id="status"></div>
+        </div>
+        <aside id="side">
+            <input type="text" id="filter" placeholder="Filter: name or number" />
+            <div id="shapes"></div>
+            <div id="info"></div>
+        </aside>
+    </main>
+    <script type="module" src="/src/tools/models/viewer.ts"></script>
+</body>
+</html>

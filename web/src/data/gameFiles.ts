@@ -3,18 +3,21 @@
  * shipped: in development they come from the Vite dev server (F15_DATA_DIR),
  * otherwise the player picks their own game folder.
  */
+/** The files the game itself reads. */
+const isGameFile = (n: string) => /\.(3d3|3dt|3dg|wld|pic|spr|bin|tav|cps)$/i.test(n) || /^hallfame$/i.test(n) || /^[ati]sound\.exe$/i.test(n);
+
 export class GameFiles {
     private constructor(private readonly files: Map<string, Uint8Array>) {}
 
-    static async fromDevServer(): Promise<GameFiles | null> {
+    /** `base` is the dev server route; `wanted` picks the files to load. */
+    static async fromDevServer(base = 'gamedata', wanted: (name: string) => boolean = isGameFile): Promise<GameFiles | null> {
         try {
-            const res = await fetch('gamedata/');
+            const res = await fetch(`${base}/`);
             if (!res.ok) return null;
-            const names = (await res.json()) as string[];
-            const wanted = names.filter(n => /\.(3d3|3dt|3dg|wld|pic|spr|bin|tav|cps)$/i.test(n) || /^hallfame$/i.test(n) || /^[ati]sound\.exe$/i.test(n));
+            const names = ((await res.json()) as string[]).filter(wanted);
             const entries = await Promise.all(
-                wanted.map(async n => {
-                    const r = await fetch(`gamedata/${encodeURIComponent(n)}`);
+                names.map(async n => {
+                    const r = await fetch(`${base}/${encodeURIComponent(n)}`);
                     return [n.toUpperCase(), new Uint8Array(await r.arrayBuffer())] as const;
                 })
             );
@@ -29,6 +32,10 @@ export class GameFiles {
             Array.from(list).map(async f => [f.name.toUpperCase(), new Uint8Array(await f.arrayBuffer())] as const)
         );
         return new GameFiles(new Map(entries));
+    }
+
+    names(): string[] {
+        return [...this.files.keys()];
     }
 
     has(name: string): boolean {

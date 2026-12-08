@@ -4,19 +4,20 @@ import path from 'node:path';
 
 /**
  * Dev-only plugin: serves the user's original game files from F15_DATA_DIR
- * under /gamedata/. `GET /gamedata/` returns a JSON file list. The files are
+ * under /gamedata/ (and F-117A's, for the model viewer, from F117_DATA_DIR under
+ * /gamedata117/). `GET /gamedata/` returns a JSON file list. The files are
  * never copied into the build output; a production build asks the player to
  * pick their own game folder instead.
  */
-function gameDataPlugin(dataDir: string | undefined): Plugin {
+function gameDataPlugin(route: string, envName: string, dataDir: string | undefined): Plugin {
     return {
-        name: 'f15-gamedata',
+        name: `gamedata${route}`,
         apply: 'serve',
         configureServer(server) {
-            server.middlewares.use('/gamedata', (req, res) => {
+            server.middlewares.use(route, (req, res) => {
                 if (!dataDir || !fs.existsSync(dataDir)) {
                     res.statusCode = 404;
-                    res.end('F15_DATA_DIR not configured (see web/.env.example)');
+                    res.end(`${envName} not configured (see web/.env.example)`);
                     return;
                 }
                 const name = decodeURIComponent((req.url ?? '/').replace(/^\/+/, '').split('?')[0]);
@@ -48,12 +49,13 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
     return {
         base: './',
-        plugins: [gameDataPlugin(env.F15_DATA_DIR)],
+        plugins: [gameDataPlugin('/gamedata117', 'F117_DATA_DIR', env.F117_DATA_DIR), gameDataPlugin('/gamedata', 'F15_DATA_DIR', env.F15_DATA_DIR)],
         build: {
             rollupOptions: {
                 input: {
                     main: path.resolve(__dirname, "index.html"),
-                    wldEditor: path.resolve(__dirname, "wld-editor.html")
+                    wldEditor: path.resolve(__dirname, "wld-editor.html"),
+                    models: path.resolve(__dirname, "models.html")
                 }
             }
         },
