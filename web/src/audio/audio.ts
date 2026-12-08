@@ -28,11 +28,21 @@ import { DRIVER_FILES, DriverSound, type SoundDevice } from './driverSound';
 const VOICE_RATE = 8000;
 /** Engine loop level under a driver's effects (see updateEngine). */
 const DRIVER_LOOP_GAIN = 0.15;
+/**
+ * Output level of each driver. The OPL2 emulation is quiet: one AdLib voice peaks
+ * at about 0.2 and the intro tune at 0.14, so its effects (the gun, the missile
+ * approach beep) were hard to hear at the old level. A limiter after the master
+ * gain catches the loudest explosions.
+ */
+const DRIVER_GAIN: Partial<Record<SoundDevice, number>> = { adlib: 3, tandy: 1.5, speaker: 1 };
+const MASTER_GAIN = 0.6;
 const VOICE_ENDS = [0x31f3, 0x4796, 0x5c92];
 
 export class GameAudio implements AudioSink {
     private ctx: AudioContext | null = null;
     private master: GainNode | null = null;
+    private driverGain: GainNode | null = null;
+    private volumeLevel = 1;
     private engineLoops: { src: AudioBufferSourceNode; gain: GainNode }[] = [];
     private voices: AudioBuffer[] = [];
     private voice: AudioBufferSourceNode | null = null;
@@ -77,7 +87,10 @@ export class GameAudio implements AudioSink {
             this.driverDevice = null;
             if (driverFile && this.device === device) {
                 try {
-                    this.driver = await DriverSound.create(this.ctx!, this.master!, files.get(driverFile), voice);
+                    this.driverGain?.disconnect();
+                    this.driverGain = new GainNode(this.ctx!, { gain: DRIVER_GAIN[device] ?? 1 });
+                    this.driverGain.connect(this.master!);
+                    this.driver = await DriverSound.create(this.ctx!, this.driverGain, files.get(driverFile), voice);
                     this.driverDevice = device;
                 } catch (e) {
                     console.warn('sound driver unavailable, using synthesised sound', e);
@@ -87,12 +100,19 @@ export class GameAudio implements AudioSink {
         }
     }
 
+    /** Overall volume (1 = normal); takes effect at once. */
+    setVolume(v: number) {
+        this.volumeLevel = v;
+        if (this.master && this.ctx) this.master.gain.setTargetAtTime(MASTER_GAIN * v, this.ctx.currentTime, 0.02);
+    }
+
     /** Start audio; must be called from a user gesture. */
     async resume(voiceFile?: Uint8Array) {
         if (!this.ctx) {
             this.ctx = new AudioContext();
-            this.master = new GainNode(this.ctx, { gain: 0.6 });
-            this.master.connect(this.ctx.destination);
+            this.master = new GainNode(this.ctx, { gain: MASTER_GAIN * this.volumeLevel });
+            const limiter = new DynamicsCompressorNode(this.ctx, { threshold: -3, knee: 0, ratio: 20, attack: 0.002, release: 0.1 });
+            this.master.connect(limiter).connect(this.ctx.destination);
             this.analyser = new AnalyserNode(this.ctx, { fftSize: 2048 });
             this.master.connect(this.analyser);
             const n = this.ctx.sampleRate * 2;

@@ -35,7 +35,7 @@ host.onFileSaved = (name, data) => {
 
 /** The menu settings are remembered between visits. */
 const SETTINGS_KEY = 'f15se2.settings';
-const SETTINGS = ['theater', 'difficulty', 'res', 'aspect', 'detail', 'sound', 'engine'];
+const SETTINGS = ['theater', 'difficulty', 'res', 'aspect', 'detail', 'sound', 'engine', 'volume'];
 /** Displayed height / width of the 320x200 screen. */
 const aspect = () => Number($<HTMLSelectElement>('aspect').value) || 0.75;
 function applyAspect() {
@@ -61,9 +61,11 @@ for (const id of SETTINGS) {
 let files: GameFiles | null = null;
 const audio = new GameAudio();
 host.audio = audio;
+$('volume').addEventListener('change', () => audio.setVolume(Number($<HTMLSelectElement>('volume').value) || 1));
 /** Audio can only start from a user gesture (the PLAY / QUICK MISSION click). */
 function startAudio(f: GameFiles): Promise<void> {
     audio.engineLoop = $<HTMLSelectElement>('engine').value === '1';
+    audio.setVolume(Number($<HTMLSelectElement>('volume').value) || 1);
     return audio.start(f, $<HTMLSelectElement>('sound').value as SoundDevice).catch(e => console.warn('audio', e));
 }
 let session: Session | null = null;
