@@ -26,6 +26,8 @@ import type { AudioSink } from '../egame/host';
 import { DRIVER_FILES, DriverSound, type SoundDevice } from './driverSound';
 
 const VOICE_RATE = 8000;
+/** Engine loop level under a driver's effects (see updateEngine). */
+const DRIVER_LOOP_GAIN = 0.15;
 const VOICE_ENDS = [0x31f3, 0x4796, 0x5c92];
 
 export class GameAudio implements AudioSink {
@@ -235,7 +237,10 @@ export class GameAudio implements AudioSink {
         const t = this.ctx.currentTime;
         const thr = Math.max(0, Math.min(1.44, this.thrust / 100));
         const spd = Math.max(0, Math.min(1, this.knots / 900));
-        const on = this.droneOn && this.enabled ? 1 : 0;
+        // With a driver the loops are only a bed under its effects: at full gain they were
+        // ~4x louder than a radar missile launch and ~12x the enemy launch warning, which
+        // hid them. The drivers' own engine channel is 40 dB below the effects.
+        const on = this.droneOn && this.enabled ? (this.driver ? DRIVER_LOOP_GAIN : 1) : 0;
         // loop 0: low turbine rumble, loop 1: high whine that rises with thrust
         const [low, high] = this.engineLoops;
         low?.src.playbackRate.setTargetAtTime(0.5 + 0.8 * thr, t, 0.15);

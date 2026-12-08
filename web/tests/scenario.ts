@@ -18,6 +18,8 @@ const seed = Number(process.argv[4] ?? 1234);
 const files = (await loadGameFiles())!;
 bootMission(files, { theater, difficulty: Number(process.env.DIFF ?? 1), detail: 2, seed });
 let frame = 0;
+// SND=1 logs the sound calls
+if (process.env.SND) host.audio = { effect: id => console.log(`   #${frame} sound ${id}`), sample: n => console.log(`   #${frame} sample ${n}`), drone: () => {}, engine: () => {} };
 const ARROW: Record<string, number> = { up: 0x48, down: 0x50, left: 0x4b, right: 0x4d };
 let ticks = 0;
 function tick(): boolean {
