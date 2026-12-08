@@ -99,13 +99,14 @@ td:first-child {
     white-space: nowrap;
 }
 
-/* START / END screens: page 0 scaled to 4:3 */
+/* START / END screens: page 0 scaled to 4:3 (or 8:5, see --aspect) */
 #screen2d {
+    --aspect: 0.75;
     position: absolute;
     left: 50%;
     top: 50%;
-    width: min(100vw, 133.333vh);
-    height: min(75vw, 100vh);
+    width: min(100vw, calc(100vh / var(--aspect)));
+    height: min(calc(100vw * var(--aspect)), 100vh);
     transform: translate(-50%, -50%);
     image-rendering: pixelated;
 }

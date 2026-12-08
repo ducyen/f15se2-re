@@ -35,7 +35,13 @@ host.onFileSaved = (name, data) => {
 
 /** The menu settings are remembered between visits. */
 const SETTINGS_KEY = 'f15se2.settings';
-const SETTINGS = ['theater', 'difficulty', 'res', 'detail', 'sound', 'engine'];
+const SETTINGS = ['theater', 'difficulty', 'res', 'aspect', 'detail', 'sound', 'engine'];
+/** Displayed height / width of the 320x200 screen. */
+const aspect = () => Number($<HTMLSelectElement>('aspect').value) || 0.75;
+function applyAspect() {
+    $('screen2d').style.setProperty('--aspect', String(aspect()));
+}
+$('aspect').addEventListener('change', applyAspect);
 function restoreSettings() {
     let saved: Record<string, string> = {};
     try {
@@ -78,6 +84,7 @@ function useFiles(f: GameFiles) {
     theaterSel.innerHTML = theaters.map(t => `<option value="${t.index}">${t.name}</option>`).join('');
     theaterSel.value = String(theaters.find(t => t.index === 3)?.index ?? theaters[0].index);
     restoreSettings();
+    applyAspect();
     setup.hidden = false;
 }
 
@@ -94,6 +101,7 @@ $('fly').addEventListener('click', async () => {
     try {
         session = new Session(canvas, files, {
             resolutionScale: Number($<HTMLSelectElement>('res').value),
+            aspect: aspect(),
             mission: {
                 theater: t,
                 difficulty: Number($<HTMLSelectElement>('difficulty').value),
@@ -143,7 +151,7 @@ async function playGame(f: GameFiles) {
             if ((await runMenuProgram(keyboard, () => runStart(splash))) !== 12) break;
             needSplash = false;
             const code = await new Promise<number>(resolve => {
-                session = new Session(canvas, f, { resolutionScale: Number($<HTMLSelectElement>('res').value) }, resolve);
+                session = new Session(canvas, f, { resolutionScale: Number($<HTMLSelectElement>('res').value), aspect: aspect() }, resolve);
             });
             session = null;
             if (code === 0) break;

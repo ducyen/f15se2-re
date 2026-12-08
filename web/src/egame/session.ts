@@ -27,6 +27,8 @@ import { buildWorldShapes } from './world3d';
 
 export interface SessionOptions {
     resolutionScale: number;
+    /** Displayed height / width: 0.75 = 4:3 as on a CRT (320x200 with 1.2:1 pixels), 0.625 = 8:5 square pixels. */
+    aspect?: number;
     /** Quick mission: generate one without the START menus. Without it, COMM already holds what START left. */
     mission?: MissionOptions;
 }
@@ -315,11 +317,12 @@ export class Session {
         this.pageTex.needsUpdate = true;
         this.layerTex.needsUpdate = true;
         const w = window.innerWidth, h = window.innerHeight;
-        // letterbox to 4:3 (320x200 with 1.2:1 pixels)
-        let vw = w, vh = w * 0.75;
+        // letterbox to the chosen shape: 4:3 (320x200 with 1.2:1 pixels) or 8:5 (square pixels)
+        const aspect = this.options.aspect ?? 0.75;
+        let vw = w, vh = w * aspect;
         if (vh > h) {
             vh = h;
-            vw = h / 0.75;
+            vw = h / aspect;
         }
         this.renderer.setRenderTarget(null);
         this.renderer.setViewport(0, 0, w, h);
