@@ -67,9 +67,10 @@ for (const item of script.split(',')) {
         const res = call(SLOTS[name], args);
         if (log.length || !quiet) {
             console.log(`${name}(${args.join(',')}) -> ax=${res.ax.toString(16)} insns=${res.n} cycles=${res.cycles}`);
-            const shown = log.slice(0, 60);
+            const shown = log.slice(0, Number(process.env.LIM ?? 60));
             for (const l of shown) console.log('   ', l);
-            if (log.length > 60) console.log(`    ... ${log.length - 60} more`);
+            const LIM = Number(process.env.LIM ?? 60);
+            if (log.length > LIM) console.log(`    ... ${log.length - LIM} more`);
         }
     }
 }

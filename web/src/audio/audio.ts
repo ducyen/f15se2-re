@@ -5,6 +5,11 @@
  *   player's F15DGTL.BIN: unsigned 8-bit PCM, four clips that each fade in from
  *   and out to 0. playVoiceCue passes a byte offset into a word table (0, 2, 4),
  *   so cue n is clip n / 2. The clip ends are EGAME's voiceCueThresholds.
+ *   The drivers play them at about 7.2 kHz (PIT reload A5h). By default the
+ *   clips are played here as PCM even with a driver: ASOUND plays them through
+ *   an OPL2 carrier tuned to 0x3FF/block 7/x8, 48 Hz off the chip rate, so the
+ *   voice comes out amplitude-modulated by a ~97 Hz buzz (voiceFromDriver = true
+ *   keeps that).
  * - With device 'adlib', 'tandy' or 'speaker' the calls go to the player's own
  *   driver (ASOUND/TSOUND/ISOUND.EXE) running in an emulated PC (driverSound.ts);
  *   that is the original music and effects. Everything below is the 'synth'
@@ -25,7 +30,8 @@ import type { GameFiles } from '../data/gameFiles';
 import type { AudioSink } from '../egame/host';
 import { DRIVER_FILES, DriverSound, type SoundDevice } from './driverSound';
 
-const VOICE_RATE = 8000;
+/** 1193182 / 0xA5: the drivers' sample clock. */
+const VOICE_RATE = 7231;
 /** Engine loop level under a driver's effects (see updateEngine). */
 const DRIVER_LOOP_GAIN = 0.15;
 /**
@@ -58,6 +64,8 @@ export class GameAudio implements AudioSink {
      * their engine channel 40 dB or more below the effects, so it is barely audible.
      */
     engineLoop = true;
+    /** Play voice cues through the driver (the original sound) instead of as PCM. */
+    voiceFromDriver = false;
     private analyser: AnalyserNode | null = null;
 
     /** Log the driver's state (debugging). */
@@ -186,7 +194,7 @@ export class GameAudio implements AudioSink {
     }
 
     sample(n: number) {
-        if (this.driver) { this.driver.sample(n); return; }
+        if (this.driver && this.voiceFromDriver) { this.driver.sample(n); return; }
         const buf = this.voices[n >> 1];
         if (!this.ctx || !this.enabled || !buf) return;
         this.voice?.stop();
