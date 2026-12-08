@@ -81,6 +81,18 @@ describe('opl2', () => {
         o.now += 100e-6;
         expect(o.readStatus() & 0xe0).toBe(0xc0);
     });
+
+    it('clears a timer flag when the timer is masked, so a second detection passes', () => {
+        // ASOUND detects with 60h (mask) and no 80h reset: START runs it, then EGAME again
+        const o = new Opl2();
+        for (let pass = 0; pass < 2; pass++) {
+            o.write(4, 0x60);
+            expect(o.readStatus() & 0xe0).toBe(0);
+            o.write(2, 0xff); o.write(4, 0x21);
+            o.now += 100e-6;
+            expect(o.readStatus() & 0xe0).toBe(0xc0);
+        }
+    });
 });
 
 const DATA = process.env.F15_DATA_DIR ?? readEnvDir();

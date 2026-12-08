@@ -113,6 +113,12 @@ export class Opl2 {
             if (v & 0x80) { this.status = 0; return; }
             this.t1Masked = (v & 0x40) !== 0;
             this.t2Masked = (v & 0x20) !== 0;
+            // masking a timer clears its flag (as on the chip and in DOSBox): the drivers'
+            // detection writes 60h and expects a clear status, and runs again when EGAME
+            // calls setup after START
+            if (this.t1Masked) this.status &= ~0x40;
+            if (this.t2Masked) this.status &= ~0x20;
+            if (!(this.status & 0x60)) this.status = 0;
             this.t1Start = (v & 1) ? (this.t1Start >= 0 ? this.t1Start : this.now) : -1;
             this.t2Start = (v & 2) ? (this.t2Start >= 0 ? this.t2Start : this.now) : -1;
             return;
