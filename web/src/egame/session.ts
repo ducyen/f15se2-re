@@ -15,7 +15,7 @@ import { WorldRenderer, type RelativeObject, type RenderSettings, type ViewState
 import { TerrainGrid } from '../world/terrain';
 import { bootMission, finishEgame, startEgame, TICK_HZ, type MissionOptions } from './boot';
 import { lookupTileEntry } from './eg3dmap';
-import { D } from './egdata.generated';
+import { at, D, TileSceneObject } from './egdata.generated';
 import { ExitSignal } from './egext';
 import { kbdInt9Handler, restoreInt9Handler } from './eginput';
 import { gameMainLoopStep } from './egsys';
@@ -145,9 +145,12 @@ export class Session {
         this.lib = buildWorldShapes();
         const terrain = new TerrainGrid(parse3DG(this.files.get(t.region + ".3DG")), parse3DT(this.files.get(t.region + ".3DT")), t.index);
         this.world = new WorldRenderer(this.lib, terrain, this.resolution);
-        this.world.tileShape = (lod, sub, tx, ty, shape) => {
+        this.world.tileShape = (lod, cell, sub, tx, ty) => {
+            // the live tile entry: addTileEntry sets bit 7 of its shape byte when the object is destroyed
+            const entry = D.matrix3dt_2[lod * 32 + cell] + sub * 7;
+            if (!(at(TileSceneObject, entry).shape & 0x80)) return null;
             const off = lookupTileEntry(lod, sub, tx, ty);
-            return off ? this.lib.shapeAt(off & 0xffff) : this.lib.shape(shape & 0x7f);
+            return off ? this.lib.shapeAt(off & 0xffff) : null;
         };
     }
 

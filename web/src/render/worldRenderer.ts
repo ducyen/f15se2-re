@@ -109,8 +109,12 @@ export class WorldRenderer {
     scaleShift = 0;
     private maxDistance = 0;
     spinAngle = 0;
-    /** Replacement for a tile object whose shape byte has bit 7 set (eg3dmap lookupTileEntry). */
-    tileShape: ((lod: number, sub: number, tileX: number, tileY: number, shape: number) => Shape | null) | null = null;
+    /**
+     * Replacement shape for tile object `sub` of tile type `cell` (a destroyed bridge, building...),
+     * or null to draw the file's shape. The game marks such objects with bit 7 of the shape byte in
+     * its own copy of the tile data (eg3dmap addTileEntry), not in `terrain.tiles`.
+     */
+    tileShape: ((lod: number, cell: number, sub: number, tileX: number, tileY: number) => Shape | null) | null = null;
     /** g_posVisibleFlag: objects whose planes all face away from the eye during the last render. */
     insideSolid = 0;
 
@@ -306,7 +310,7 @@ export class WorldRenderer {
                 if (!objs) continue;
                 if (s >= 4 || settings.detail >= 2) {
                     objs.forEach((o, k) => {
-                        const sh = o.shape & 0x80 && this.tileShape ? this.tileShape(lod, k, tileX + gx, tileY + gy, o.shape) : null;
+                        const sh = this.tileShape ? this.tileShape(lod, cell, k, tileX + gx, tileY + gy) : null;
                         this.addTileObject(sh ?? o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
                     });
                 } else if (lod === 4 && objs.length > 0) {
