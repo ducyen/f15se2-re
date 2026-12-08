@@ -15,7 +15,7 @@ import { askRepeatMission, checkDiskA, clearKeybuf, missionDecode, missionSelect
 import { pilotSelect } from './stpilot';
 import { allocBuffer } from './stalloc';
 import { seedRandom } from './strand';
-import { audio_playIntro, audio_setup, audio_shutdown, restoreTimerIrqHandler, setTimerIrqHandler, getch, gfx_getBufSize, gfx_setDac, misc_checkKeyBuf, misc_getKey, openShowPic, startTimerTick, stHost, waitTick } from './stext';
+import { audio_playIntro, audio_setup, audio_shutdown, restoreTimerIrqHandler, setTimerIrqHandler, getch, gfx_getBufSize, gfx_setDac, misc_checkKeyBuf, misc_getKey, openShowPic, startTimerTick, stHost, waitTick, showPic640, egaSetDac } from './stext';
 
 const NUM_THEATERS = 4;
 const MAX_DIFFICULTY = 3;
@@ -76,16 +76,26 @@ export async function runStart(needSplash: boolean): Promise<number> {
                     }
                 }
             }
-            await openShowPic('title16.pic', 0);
-            gfx_setDac(4);
+            // EGA/VGA: the 640x350 title (EGRAPHIC, mode 10h); otherwise the 320x200 one
+            const ega = showPic640('TITLE640.PIC');
+            if (!ega) {
+                await openShowPic('title16.pic', 0);
+                gfx_setDac(4);
+            }
             await waitMdaCgaStatus(4);
             // the PC speaker driver times the tune itself, the others run from the timer interrupt
             const isPcSpeaker = host.audio?.pcSpeaker === true;
             if (isPcSpeaker) restoreTimerIrqHandler();
             await audio_playIntro();
             if (!isPcSpeaker) restoreTimerIrqHandler();
-            gfx_setDac(0);
-            await getch();
+            if (ega) {
+                egaSetDac(2);
+                await getch();
+                stHost.hires = null; // gfx_setMode13
+            } else {
+                gfx_setDac(0);
+                await getch();
+            }
         }
 
         const difficulty = g.difficulty;

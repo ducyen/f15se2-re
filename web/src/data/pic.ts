@@ -1,9 +1,10 @@
 /**
  * .PIC image decoder (shared/picimpl.c): 12-bit-max LZW followed by RLE with a
- * 0x90 escape. Output is a 320x200 indexed image. Header low byte: bit 7 set =
+ * 0x90 escape. Output is a width x rows indexed image (320x200; TITLE640.PIC is 640x350,
+ * decoded by EGRAPHIC in EGA mode 10h). Header low byte: bit 7 set =
  * byte mode (8bpp, max code width = -byte), clear = nibble mode (4bpp, 2 px/byte).
  */
-export function decodePic(file: Uint8Array, rows = 200): Uint8Array {
+export function decodePic(file: Uint8Array, rows = 200, width = 320): Uint8Array {
     let pos = 0;
     const word = () => {
         const w = (file[pos] ?? 0) | ((file[pos + 1] ?? 0) << 8);
@@ -106,18 +107,19 @@ export function decodePic(file: Uint8Array, rows = 200): Uint8Array {
         }
     };
 
-    const img = new Uint8Array(320 * rows);
-    const tmp = new Uint8Array(160);
-    const row = new Uint8Array(320);
+    const img = new Uint8Array(width * rows);
+    const half = width >> 1;
+    const tmp = new Uint8Array(half);
+    const row = new Uint8Array(width);
     for (let y = 0; y < rows; y++) {
         if (!byteMode) {
-            decodeRow(tmp, 160);
-            for (let i = 0; i < 160; i++) {
+            decodeRow(tmp, half);
+            for (let i = 0; i < half; i++) {
                 row[i * 2] = tmp[i] & 0x0f;
                 row[i * 2 + 1] = tmp[i] >> 4;
             }
-        } else decodeRow(row, 320);
-        img.set(row, y * 320);
+        } else decodeRow(row, width);
+        img.set(row, y * width);
     }
     return img;
 }

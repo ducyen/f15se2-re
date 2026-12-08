@@ -30,8 +30,50 @@ export const stHost = {
     /** Ticks waited so far (for tests and the presenter). */
     ticks: 0,
     /** The running program's timer interrupt (increaseTimerCounters). */
-    onTick: () => {}
+    onTick: () => {},
+    /** A picture shown in EGA mode 10h instead of page 0 (showPic640: the 640x350 title). */
+    hires: null as HiresPicture | null
 };
+
+/** An EGA 640x350 16-colour picture and the palette registers it is shown with. */
+export interface HiresPicture {
+    width: number;
+    height: number;
+    pixels: Uint8Array;
+    /** 16 EGA palette register values (rgbRGB bits). */
+    regs: ArrayLike<number>;
+}
+
+/**
+ * EGRAPHIC's gfx_setDac tables: 5 sets of EGA palette registers (16 + overscan),
+ * at 0x2104 in EGRAPHIC.EXE. Sets 0, 1 and 3 use the 200-line colour encoding,
+ * 2 and 4 the 350-line one; set 4 (shown during the intro tune) blanks colours 2 and 10.
+ */
+export const EGRAPHIC_PALETTES = [
+    [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17],
+    [0x00, 0x01, 0x02, 0x03, 0x04, 0x00, 0x06, 0x07, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17],
+    [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x14, 0x07, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f],
+    [0x00, 0x01, 0x00, 0x03, 0x04, 0x05, 0x06, 0x07, 0x10, 0x11, 0x00, 0x13, 0x14, 0x15, 0x16, 0x17],
+    [0x00, 0x01, 0x00, 0x03, 0x04, 0x05, 0x14, 0x07, 0x38, 0x39, 0x00, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f]
+];
+
+/** An EGA palette register value (350-line encoding: bits 0-2 = BGR at 2/3, bits 3-5 = bgr at 1/3) as RGB. */
+export function egaRegRgb(v: number): [number, number, number] {
+    const ch = (hi: number, lo: number) => ((v >> hi) & 1) * 0xaa + ((v >> lo) & 1) * 0x55;
+    return [ch(2, 5), ch(1, 4), ch(0, 3)];
+}
+
+/** stmissn.c showPic640: EGA mode 10h, EGRAPHIC palette 4, the picture. False if the file is missing. */
+export function showPic640(name: string): boolean {
+    if (!host.files?.has(name)) return false;
+    stHost.hires = { width: 640, height: 350, pixels: decodePic(host.files.get(name), 350, 640), regs: EGRAPHIC_PALETTES[4] };
+    return true;
+}
+
+/** gfx_setDac through EGRAPHIC while the EGA picture is up. */
+export function egaSetDac(n: number) {
+    if (stHost.hires && EGRAPHIC_PALETTES[n]) stHost.hires.regs = EGRAPHIC_PALETTES[n];
+}
 
 /** One timer tick: what the original's timer ISR (increaseTimerCounters) does. */
 export async function waitTick(): Promise<void> {

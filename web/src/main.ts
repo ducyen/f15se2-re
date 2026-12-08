@@ -17,7 +17,7 @@ const status = $('files-status');
 const setup = $('setup-section');
 const theaterSel = $<HTMLSelectElement>('theater');
 const canvas = $<HTMLCanvasElement>('screen');
-const screen2d = new PageScreen($<HTMLCanvasElement>('screen2d'), () => stHost.palette);
+const screen2d = new PageScreen($<HTMLCanvasElement>('screen2d'), () => stHost.palette, () => stHost.hires);
 
 /** Files the game writes (the pilot roster) are kept in localStorage. */
 const SAVE_PREFIX = 'f15se2.file.';
