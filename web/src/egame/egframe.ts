@@ -467,6 +467,7 @@ export function updateBulletsAndFire(): void {
     }
     slot = i16((D.frameTick >> 1) % D.g_bulletTrackCount);
     firing = i16(readAxisInput(0));
+    done_fire: {
     no_fire: {
     if (!firing) {
         break no_fire;
@@ -489,7 +490,6 @@ export function updateBulletsAndFire(): void {
     poke_i16(ptrAdd(addrOf(D.bulletTracks[0], 'posY'), off), 0, (peek_i16(ptrAdd(addrOf(D.bulletTracks[0], 'velY'), off), 0)) + D.g_viewY_);
     poke_i16(ptrAdd(addrOf(D.bulletTracks[0], 'alt'), off), 0, ((peek_i16(ptrAdd(addrOf(D.bulletTracks[0], 'velZ'), off), 0)) + D.g_viewZ) - 2);
     D.g_gunFiredFlag = 1;
-    done_fire: {
     break done_fire;
     }
     poke_i16(ptrAdd(addrOf(D.bulletTracks[0], 'posX'), slot * 12), 0, 0);
