@@ -72,6 +72,7 @@ export async function quitPrompt(): Promise<void> {
     readFile(D.strAdvPal, D.palette);
     (await fadeIn(1));
     while (drv_6b7a() !== 0) {
+        await waitFrame(); // the original busy-waits for a key
     }
     if ((key = i16(drv_6b7f() & 0x5f)) === 89) {
         exitProgram(0);

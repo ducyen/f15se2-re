@@ -8,7 +8,7 @@ import { farPtr } from '../farmem';
 import { showAwards, showReaction, showReport } from './enaward';
 import { debriefLoop } from './enbrief';
 import { allocBuffer, drawTextShadow, fadeIn, fadeOut, freeBuffer, initCursor, layoutText, pollMenuInput, readFile, readPicture, waitFrames } from './enui';
-import { FP_OFF, FP_SEG, X, copyMem, decodePicture, drv_69b8, drv_69fe, drv_6a8a, drv_6b16, drv_6b2f, drv_6b34, drv_6b39, drv_6b3e, drv_6b7a, drv_6b7f, drv_6b8e, drv_6bb1, exit, farStrcpy, getTicks, installCBreakHandler, int86, loadPicToPage, movedata, rand, restoreCtrlBreak, restoreTimer, sprintf, srand, strcat, strcpy, strlen, sub_851a, sub_8573, sub_860e, sub_8ca8 } from './enext';
+import { FP_OFF, FP_SEG, X, copyMem, decodePicture, drv_69b8, drv_69fe, drv_6a8a, drv_6b16, drv_6b2f, drv_6b34, drv_6b39, drv_6b3e, drv_6b7a, drv_6b7f, drv_6b8e, drv_6bb1, exit, farStrcpy, getTicks, installCBreakHandler, int86, loadPicToPage, movedata, rand, restoreCtrlBreak, restoreTimer, sprintf, srand, strcat, strcpy, strlen, sub_851a, sub_8573, sub_860e, sub_8ca8, waitFrame } from './enext';
 void D; void ADDR; void mem; void comm; void at;
 
 export async function main(): Promise<void> {
@@ -191,7 +191,7 @@ export function randomInt(n: number = 0): number {
     return i16(((rand()) * n) >> 15);
 }
 
-export function quitPrompt(clear: number = 0): void {
+export async function quitPrompt(clear: number = 0): Promise<void> {
     clear = i8(clear);
     let saved = new Uint8Array(768);
     let key: number = 0;
@@ -206,6 +206,7 @@ export function quitPrompt(clear: number = 0): void {
     readFile(D.strAdvPal, D.palette);
     fadeIn(1);
     while (drv_6b7a() !== 0) {
+        await waitFrame(); // the original busy-waits for a key
     }
     if ((key = i16(drv_6b7f() & 0x5f)) === 89) {
         exitProgram(0);

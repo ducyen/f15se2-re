@@ -9,7 +9,7 @@ import { randomInt } from './stmisc';
 import { lastWord } from './stpilot';
 import { drawText, hideCursor, menuItemAt, queuePalette, runMenu, showMessage, showScreen, waitFrames } from './stscreen';
 import { drawImage, drawTextCentered, textWidth } from './stui';
-import { drv_69d1, drv_6a8a, drv_6b7a, drv_6b7f, drv_6bb1, isprint, itoa, ltoa, sprintf, strcpy, strlen, zeroMem } from './stext';
+import { drv_69d1, drv_6a8a, drv_6b7a, drv_6b7f, drv_6bb1, isprint, itoa, ltoa, sprintf, strcpy, strlen, waitFrame, zeroMem } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
 export async function rosterScreen(): Promise<number> {
@@ -63,7 +63,7 @@ export async function rosterScreen(): Promise<number> {
             if (D.flag_d2a2 && ((await showMessage(D.msgChangePilot, 0x56, 0x46)) === 2)) {
                 continue;
             }
-            nameEntry(item - 1);
+            (await nameEntry(item - 1));
             D.flag_d2a2 = 0;
             break;
         case 11:
@@ -196,7 +196,7 @@ export function drawRosterLine(i: number = 0, y: number = 0): void {
     drawText(D.textCtx, buf, (idiv(0x23 - (w = i16(textWidth(D.textCtx, buf))), 2)) + 0xfd, y);
 }
 
-export function nameEntry(i: number = 0): number {
+export async function nameEntry(i: number = 0): Promise<number> {
     i = i16(i);
     let start: number = 0;
     let key: number = 0;
@@ -221,6 +221,7 @@ export function nameEntry(i: number = 0): number {
             key = i8(13);
         } else {
             while (drv_6b7a() !== 0) {
+                await waitFrame(); // the original busy-waits for a key
             }
             key = i8(drv_6b7f());
         }

@@ -265,7 +265,7 @@ export function menuItemAt(items: any = 0, count: number = 0): number {
     }
 }
 
-export function menuInput(menu: any = 0): number {
+export async function menuInput(menu: any = 0): Promise<number> {
     let bestDistm: number = 0;
     let result: number = 0;
     let dh: number = 0;
@@ -309,7 +309,7 @@ export function menuInput(menu: any = 0): number {
         }
         break;
     case 0x1000:
-        quitPrompt(0);
+        (await quitPrompt(0));
         break;
     case 0x4800:
     case 0x4b00:
@@ -458,7 +458,7 @@ export async function pollMenuInput(timeout: number = 0): Promise<number> {
         if (drv_6b7a() === 0) {
             key__[0] = i16(drv_6b7f());
             if (key__[0] === 0x1000) {
-                quitPrompt(1);
+                (await quitPrompt(1));
             }
             poke_u8(key__, 1, 0);
             if (key__[0] === 0xd) {
@@ -498,7 +498,7 @@ export async function runMenu(menu: any = 0): Promise<number> {
         if (at(Menu, menu).draw) {
             (await callNear(at(Menu, menu).draw));
         }
-        keyf = i8(menuInput(menu));
+        keyf = i8((await menuInput(menu)));
         if (keyf !== 0) {
             if (keyf === 1) {
                 if ((result = i16(menuItemAt(at(Menu, menu).items, at(Menu, menu).count))) !== 0) {

@@ -3,7 +3,8 @@
  * START without its menus makes the mission, VGAME flies F117_FLY frames (default 200),
  * then the flight ends with F117_RESULT (endFlight: 0 landed, 1 crashed; default 1) and
  * END runs, an Enter every F117_ENTER frames (default 40), with a shot of page 0 just
- * before each: F117_OUT/f117-end-montage.png. Needs F117_DATA_DIR (web/.env.local).
+ * before each: F117_OUT/f117-end-montage.png. F117_EJECT=1 ejects half way through the flight;
+ * F117_START=1 runs START again afterwards (Enter now and then) for F117_START_FRAMES frames. Needs F117_DATA_DIR (web/.env.local).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,7 +63,9 @@ await startAutoMission();
 loadVgame(files);
 vgStart();
 let f = 0;
-for (; f < fly; f++) {
+const eject = !!process.env.F117_EJECT;
+for (; f < fly || (eject && f < fly * 4); f++) {
+    if (eject && f === fly >> 1) host.keyQueue.push(0x5d00);
     for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
     if (!vgStep()) break;
 }
@@ -86,8 +89,24 @@ startHost.frame = async () => {
         throw new Error(`still in END after ${frame} frames`);
     }
 };
-loadEnd(files);
-const code = await runEnd();
-taken.push(rgb());
-montage();
-console.log(`END exit ${code.toString(16)} after ${frame} frames; missions ${comm.gameData.field36}, rank ${comm.gameData.rank}, score ${comm.gameData.score}, status ${comm.gameData.field4e}`);
+if (!process.env.F117_SKIP_END) {
+    loadEnd(files);
+    const code = await runEnd();
+    taken.push(rgb());
+    montage();
+    console.log(`END exit ${code.toString(16)} after ${frame} frames; missions ${comm.gameData.field36}, rank ${comm.gameData.rank}, score ${comm.gameData.score}, status ${comm.gameData.field4e}`);
+}
+
+if (process.env.F117_START) {
+    const { loadStart: ls, runStart } = await import('../src/f117/start/stboot');
+    const startFrames = Number(process.env.F117_START_FRAMES ?? 300);
+    let sf = 0;
+    startHost.frame = async () => {
+        if (++sf % 20 === 0) console.log(`START frame ${sf} mouse ${startHost.mouse.x},${startHost.mouse.y}`);
+        if (process.env.F117_SWEEP) { const k = sf * 7; startHost.mouse.x = (k * 13) % 320; startHost.mouse.y = Math.floor(k / 320) * 9 % 200; startHost.mouse.buttons = sf % 50 === 25 ? 1 : 0; }
+        if (sf % enterEvery === 0) { for (let k = (sf / enterEvery) % 5; k > 0; k--) host.keyQueue.push(0x5000); host.keyQueue.push(0x1c0d); }
+        if (sf >= startFrames) throw new Error(`START still running after ${sf} frames (no hang)`);
+    };
+    ls(files, false);
+    console.log(`START exit ${(await runStart(true)).toString(16)}`);
+}
