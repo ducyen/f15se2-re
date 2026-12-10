@@ -7,13 +7,16 @@
  *
  * Routines not written yet log their first call and return 0 (`todo`).
  */
-import { gfx, pageSeg } from '../c/gfx';
+import { gfx, LAYER_PAGE, pageSeg } from '../c/gfx';
 import {
     type CPtr, i16, itoaBuf, memcpy as cMemcpy, ptrBytes, rand as cRand, srand as cSrand, strcat as cStrcat,
     strcpy as cStrcpy, strlen as cStrlen, strupr as cStrupr, cstr, MK_FP
 } from '../c/cstd';
 import { host } from '../egame/host';
 import { farPtr } from './farmem';
+import { decodePic } from '../data/pic';
+import { mem as vgMem } from './vgdata.generated';
+import { drawHud, hudLayout, hudSetup } from './vghud';
 
 /** Variables that live outside the near data segment. */
 export const X = {
@@ -222,32 +225,149 @@ export const transformAndCullObject = todo('transformAndCullObject');
 export const setFadeSteps = (n: number) => {
     host.fadeSteps = n;
 };
-export const openBlitClosePic = todo('openBlitClosePic');
 export const sub_01b7 = todo('sub_01b7');
 export const sub_82e9 = todo('sub_82e9');
-export const sub_ea26 = todo('sub_ea26');
 export const sub_f384 = todo('sub_f384');
 export const sub_1001_024c = todo('sub_1001_024c');
 export const sub_1001_032a = todo('sub_1001_032a');
 export const sub_1001_0504 = todo('sub_1001_0504');
 export const sub_1001_051f = todo('sub_1001_051f');
 export const sub_1001_06a0 = todo('sub_1001_06a0');
-export const sub_1088_0006 = todo('sub_1088_0006');
-export const sub_1088_00a3 = todo('sub_1088_00a3');
-export const sub_1088_00bd = todo('sub_1088_00bd');
-export const sub_1088_00d7 = todo('sub_1088_00d7');
-export const sub_1088_00ee = todo('sub_1088_00ee');
-export const sub_1088_0107 = todo('sub_1088_0107');
-export const sub_1088_0120 = todo('sub_1088_0120');
-export const sub_109d_006c = todo('sub_109d_006c');
-export const sub_109d_007c = todo('sub_109d_007c');
-export const sub_10a8_0000 = todo('sub_10a8_0000 (HUD)');
-export const sub_10a8_0004 = todo('sub_10a8_0004');
-export const sub_10a8_0008 = todo('sub_10a8_0008');
 export const sub_10a8_0c87 = todo('sub_10a8_0c87');
 export const sub_10a8_0ca8 = todo('sub_10a8_0ca8');
-export const sub_1199_000c = todo('sub_1199_000c');
-export const sub_1199_00c8 = todo('sub_1199_00c8');
 export const sub_11eb_000c = todo('sub_11eb_000c');
 export const sub_11eb_0f9b = todo('sub_11eb_0f9b');
-export const sub_14a2_000e = todo('sub_14a2_000e');
+
+// ---------------------------------------------------------------- pictures and the palette
+/** openBlitClosePic (d7f4): a PIC file decoded into a page. */
+export function openBlitClosePic(name: CPtr, page: number): void {
+    const data = readGameFile(name);
+    if (!data) {
+        console.warn(`f117: no picture ${cstr(name)}`);
+        return;
+    }
+    page &= 0xf;
+    gfx.ensurePages(page + 1);
+    gfx.pages[page].set(decodePic(data).subarray(0, gfx.pages[page].length));
+    gfx.layers[page].fill(LAYER_PAGE);
+}
+/** The VGA DAC: 256 RGB triples of 6 bits. */
+export const dac = new Uint8Array(768);
+/** 14a2:000e: set `count` DAC entries from `first` with the RGB triples at pal. */
+export function sub_14a2_000e(first: number, count: number, pal: CPtr): void {
+    const [b, o] = ptrBytes(pal);
+    for (let i = 0; i < count * 3 && first * 3 + i < 768; i++) dac[first * 3 + i] = b[o + i] & 0x3f;
+}
+/** 14a2:00c5: read the whole DAC into buf. */
+export function sub_14a2_00c5(buf: CPtr): void {
+    const [b, o] = ptrBytes(buf);
+    b.set(dac, o);
+}
+/** ea26: move each component of `count` RGB triples at dst one step towards src; how many moved. */
+export function sub_ea26(dst: CPtr, src: CPtr, count: number): number {
+    const [db, d] = ptrBytes(dst), [sb, s] = ptrBytes(src);
+    let moved = 0;
+    for (let i = 0; i < count * 3; i++) {
+        const a = db[d + i], t = sb[s + i];
+        if (a !== t) {
+            db[d + i] = (a + (t > a ? 1 : -1)) & 0xff;
+            moved++;
+        }
+    }
+    return moved;
+}
+const dg = () => vgMem.u8;
+/** 1088:0006: the flight palette: cockpit colours by the display mode, day/night/dusk, then the DAC. */
+export function sub_1088_0006(): void {
+    const m = dg();
+    if (m[0xd47] !== 2) {
+        for (const [s, d] of [[0x1f4a, 0x179a], [0x1fda, 0x182a], [0x1f7a, 0x1a9a], [0x200a, 0x1b2a], [0x1faa, 0x1d9a], [0x203a, 0x1e2a]]) m.copyWithin(d, s, s + 0x30);
+    }
+    const w = (o: number) => m[o] | (m[o + 1] << 8);
+    const src = w(0x43ae) === 0 ? (w(0x3658) ? 0x194a : 0x1c4a) : (w(0x3658) ? 0x1c4a : 0x164a);
+    m.copyWithin(0x104a, src, src + 0x300);
+    sub_14a2_000e(0, 0x100, 0x104a);
+    if (w(0x365e)) sub_1088_00a3();
+}
+/** 1088:00a3 / 00bd: 8 colours from 0x98, two sets. */
+export const sub_1088_00a3 = () => sub_14a2_000e(0x98, 8, 0x206a);
+export const sub_1088_00bd = () => sub_14a2_000e(0x98, 8, 0x1212);
+/** 1088:00d7 / 00ee: save and restore the DAC (0xd4a). */
+export const sub_1088_00d7 = () => sub_14a2_00c5(0xd4a);
+export const sub_1088_00ee = () => sub_14a2_000e(0, 0x100, 0xd4a);
+/** 1088:0107: the DAC from 0x134a. */
+export const sub_1088_0107 = () => sub_14a2_000e(0, 0x100, 0x134a);
+/** 1088:0120: a darkness level 0-15 from the blackout counter (0 when not dark or paused). */
+export function sub_1088_0120(): number {
+    const m = dg();
+    if (m[0x7d5e]) return 0;
+    let v = (m[0x4963] << 24) >> 24;
+    if (v < 0) v = 0;
+    let t = ((v >> 1) - m[0x497a]) << 24 >> 24;
+    if (t < 0) t = 0;
+    if (t > 0x1f) t = 0x1f;
+    t >>= 1;
+    return m[0x43b6] ? t : 0;
+}
+
+// ---------------------------------------------------------------- trigonometry (109d)
+function sinTable(angle: number): number {
+    const m = vgMem.dv;
+    const i = (angle >> 8) & 0xff, frac = angle & 0xff;
+    const a = m.getInt16(0x2084 + i * 2, true), b = m.getInt16(0x2086 + i * 2, true);
+    const p = (b - a) * frac;
+    return (a + (p >> 8) + ((p >> 7) & 1)) << 16 >> 16;
+}
+export const sub_109d_007c = (angle: number) => sinTable(angle & 0xffff);
+export const sub_109d_006c = (angle: number) => sinTable((angle + 0x4000) & 0xffff);
+
+// ---------------------------------------------------------------- files (1199)
+export const sub_1199_000c = (name: CPtr, _mode: number) => fopen(name, 0);
+export const sub_1199_00c8 = (h: number) => fclose(h);
+
+// ---------------------------------------------------------------- keyboard (int 9 handler, 1181)
+/** 1181:0008: the handler's state at installation (stick centred). */
+export function vgKeyReset(): void {
+    const m = vgMem.u8;
+    m[0x2cd8] = m[0x2cd9] = m[0x2cda] = m[0x2cdb] = m[0x2cdc] = m[0x2cdd] = 0;
+    m[0x2cd6] = m[0x2cd7] = 0x80;
+}
+/**
+ * The int 9 handler (1181:0072) for one scan code (bit 7: released): the keys
+ * the table at 0x2cde maps to directions move the keyboard stick (joyAxes[4]
+ * and [5]), one key at a time; pressing the same key again within 5 BIOS
+ * ticks gives full deflection.
+ */
+export function vgKeyScan(scan: number): void {
+    const m = vgMem.u8;
+    const key = scan & 0x7f;
+    if (key > 0x51 || key < 0x29) return;
+    const bits = m[0x2cde + key - 0x29];
+    if (!bits) return;
+    if (scan & 0x80) {
+        if (m[0x2cd8] === bits) {
+            m[0x2cd8] = 0;
+            m[0x2cd6] = m[0x2cd7] = 0x80;
+        }
+        return;
+    }
+    if (m[0x2cd8]) return;
+    m[0x2cd8] = bits;
+    const ticks = sub_1e60();
+    const last = m[0x2cd9] | (m[0x2cda] << 8);
+    const again = m[0x2cdc] === bits && ((ticks - last) & 0xffff) < 5;
+    m[0x2cdc] = bits;
+    const d = again ? 0x7f : 0x5a, lo = 0x80 - d, hi = 0x80 + d;
+    if (bits & 1) m[0x2cd7] = lo;
+    if (bits & 2) m[0x2cd7] = hi;
+    if (bits & 4) m[0x2cd6] = lo;
+    if (bits & 8) m[0x2cd6] = hi;
+    m[0x2cd9] = ticks & 0xff;
+    m[0x2cda] = (ticks >> 8) & 0xff;
+}
+
+// ---------------------------------------------------------------- HUD (10a8)
+/** 10a8:0000 / 0004 / 0008: draw, set up, lay out for the HUD size (./vghud.ts). */
+export const sub_10a8_0000 = () => drawHud();
+export const sub_10a8_0004 = () => hudSetup();
+export const sub_10a8_0008 = () => hudLayout();

@@ -27,7 +27,22 @@ console.log('VGAME started: aircraftCount', D.aircraftCount);
 const frames = Number(process.argv[2] ?? 30);
 for (let f = 0; f < frames; f++) {
     for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
+    // F117_CLEARVIEW: a black view (the 3D world is not drawn yet), to see the HUD
+    if (process.env.F117_CLEARVIEW) { const { gfx } = await import('../src/c/gfx'); gfx.pages[1].fill(0, 0, D.viewHeight * 320); }
     const more = vgStep();
     if (f % 10 === 0 || !more) console.log(`#${f} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} spd ${D.ourSpeed}`);
     if (!more) break;
+}
+
+// F117_PNG=out.png: page 0 (and page 2) with the DAC
+if (process.env.F117_PNG) {
+    const { encodePng } = await import('../tools/png');
+    const { gfx } = await import('../src/c/gfx');
+    const { dac } = await import('../src/f117/vgext');
+    for (const n of [0, 2]) {
+        const buf = Buffer.alloc(320 * 200 * 3);
+        const pg = gfx.pages[n];
+        for (let i = 0; i < 64000; i++) for (let c = 0; c < 3; c++) buf[i * 3 + c] = (dac[pg[i] * 3 + c] * 255 / 63) | 0;
+        fs.writeFileSync(process.env.F117_PNG.replace(/\.png$/, `${n}.png`), encodePng(320, 200, buf));
+    }
 }

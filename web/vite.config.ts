@@ -55,7 +55,8 @@ export default defineConfig(({ mode }) => {
                 input: {
                     main: path.resolve(__dirname, "index.html"),
                     wldEditor: path.resolve(__dirname, "wld-editor.html"),
-                    models: path.resolve(__dirname, "models.html")
+                    models: path.resolve(__dirname, "models.html"),
+                    f117: path.resolve(__dirname, "f117.html")
                 }
             }
         },

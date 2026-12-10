@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F-117A Nighthawk (web port, work in progress)</title>
+    <link rel="icon" href="data:," />
+    <style>
+        body { margin: 0; background: #111; color: #ccc; font: 14px system-ui, sans-serif; }
+        #bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #222; }
+        #bar .button { cursor: pointer; padding: 2px 8px; border: 1px solid #555; border-radius: 3px; }
+        canvas { display: block; margin: 12px auto; image-rendering: pixelated; width: min(96vw, calc(96vh * 4 / 3 - 60px)); aspect-ratio: 4 / 3; background: #000; }
+    </style>
+</head>
+<body>
+    <header id="bar">
+        <strong>F-117A</strong>
+        <label class="button">Game folder…<input type="file" id="pick" webkitdirectory multiple hidden /></label>
+        <button id="fly" disabled>Quick mission</button>
+        <span id="status">Looking for the game files…</span>
+    </header>
+    <canvas id="screen" width="320" height="200"></canvas>
+    <script type="module" src="/src/f117/web/main.ts"></script>
+</body>
+</html>
