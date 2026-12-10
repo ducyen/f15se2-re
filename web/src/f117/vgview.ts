@@ -16,7 +16,7 @@ import { drawPanelCounter3, drawPanelCounter4, pauseUntilKey, redrawPanel, relea
 import { launchAircraft, updateAircraft, updateRadars, updateSignature } from './vgradar';
 import { updateDecoys, updateFallingObject, updateGunRounds, updateParticles } from './vgtick';
 import { nameTargetObjects } from './vgworld';
-import { _bios_keybrd, abs, drawPolygonOutline, drv_188, drv_1ec, drv_255, drv_273, drv_278, drv_2dc, drv_2e1, drv_313, fixedMulQ14, itoa, kbhit, memcpy, openBlitClosePic, strcat, strcpy, sub_01b7, sub_1088_00a3, sub_1088_00bd, sub_1088_00d7, sub_1088_00ee, sub_1088_0107, sub_109d_006c, sub_109d_007c, sub_10a8_0008, sub_10a8_0c87, sub_10a8_0ca8, sub_82e9 } from './vgext';
+import { _bios_keybrd, abs, drawPolygonOutline, drv_188, drv_1ec, drv_255, drv_273, drv_278, drv_2dc, drv_2e1, drv_313, fixedMulQ14, itoa, kbhit, memcpy, openBlitClosePic, strcat, strcpy, sub_01b7, sub_1088_00a3, sub_1088_00bd, sub_1088_00d7, sub_1088_00ee, sub_1088_0107, sub_109d_006c, sub_109d_007c, sub_10a8_0008, sub_10a8_0c87, sub_10a8_0ca8, sub_82e9, waitKey } from './vgext';
 void D; void ADDR; void mem; void comm; void at;
 
 export function renderMainView(): void {
@@ -657,18 +657,21 @@ export function updateFlight(): void {
         openBlitClosePic(D.strAdvPic, 0);
         drv_278();
         drv_313(0x19);
-        // while (drv_2dc()); waits for a key: the host answers at once (F3: a real wait)
-        if ((drv_2e1() & 0x5f) === 0x59) {
-            endFlight(7);
-            D.exitCode = 0;
-        } else {
-            drv_273();
-            drv_1ec(1, 0, 0, 0, 0, 0, 0x140, 0xc8);
-            sub_1088_00ee();
-            drv_278();
-        }
-        restoreDriverMode();
-        D.word_2646 = saveda;
+        // while (drv_2dc()); then drv_2e1(): the answer, Y to quit
+        waitKey((key) => {
+            if ((key & 0x5f) === 0x59) {
+                endFlight(7);
+                D.exitCode = 0;
+            } else {
+                drv_273();
+                drv_1ec(1, 0, 0, 0, 0, 0, 0x140, 0xc8);
+                sub_1088_00ee();
+                drv_278();
+            }
+            restoreDriverMode();
+            D.word_2646 = saveda;
+            return true;
+        });
         break;
     case 0x11b:
         if (D.word_c06e) {
@@ -681,11 +684,12 @@ export function updateFlight(): void {
         }
         setMfdColor(0);
         fillMfdRect(0, 0, 0x13f, 0xc7);
-        pauseUntilKey();
-        if (D.cockpitView) {
-            copyToPages(0, 0x5b, 0x140, 0x6d);
-            drawPanelCounter4();
-        }
+        pauseUntilKey(() => {
+            if (D.cockpitView) {
+                copyToPages(0, 0x5b, 0x140, 0x6d);
+                drawPanelCounter4();
+            }
+        });
         break;
     case 0x1900:
         pauseUntilKey();

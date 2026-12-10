@@ -18,7 +18,7 @@ import { drawStoresCounts } from './vgpanel';
 import { drawAttitudeBall } from './vgsphere';
 import { renderMainView, updateFlight, updateWorld } from './vgview';
 import { saveWorldState } from './vgworld';
-import { gfx_initOverlay, setFadeSteps, sub_10a8_0000, vgKeyReset } from './vgext';
+import { cancelKeyWait, gfx_initOverlay, serviceKeyWait, setFadeSteps, sub_10a8_0000, vgKeyReset } from './vgext';
 
 /** DGROUP's paragraph: MSC's start-up loads it (mov di, DGROUP) in its first instructions. */
 export function findDgroup(img: Uint8Array, entry: { cs: number; ip: number }): number {
@@ -40,6 +40,7 @@ export function loadVgame(files: GameFiles): void {
 /** main() up to the flight loop (and runGameSession's set-up). */
 export function vgStart(): void {
     vgKeyReset();
+    cancelKeyWait();
     if (comm.commData.inputFlags & 1) {
         // copyJoystickData(commData->joyData)
     } else {
@@ -55,6 +56,8 @@ export function vgStart(): void {
 
 /** One iteration of the flight loop; false once the flight is over. */
 export function vgStep(): boolean {
+    // a pause or the quit question waiting for its key (see waitKey)
+    if (serviceKeyWait()) return D.flightOver === 0;
     renderMainView();
     updatePanel();
     if (!D.keyFlags) {

@@ -5,7 +5,7 @@ import { comm } from './comm';
 import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { drawPanelButton, drawPanelDigits, playSound, restoreDriverMode } from './vgdraw';
 import { setLeftMfdMode, setRightMfdMode, showMessage } from './vgmfd';
-import { _bios_keybrd, drv_313, itoa, kbhit, strcat, strcpy } from './vgext';
+import { _bios_keybrd, drv_313, itoa, kbhit, strcat, strcpy, waitKey } from './vgext';
 void D; void ADDR; void mem; void comm; void at;
 
 export function drawPanelNumber(field: number = 0, value: number = 0): void {
@@ -43,14 +43,18 @@ export function drawPanelCounter4(): void {
     }
 }
 
-export function pauseUntilKey(): void {
+export function pauseUntilKey(then?: () => void): void {
     let saved: number = 0;
     drv_313(0x19);
     saved = i16(D.word_2646);
     // the original waits here for a key other than P (do { while (!kbhit()); } while (key == P))
-    if (kbhit()) _bios_keybrd(0);
-    restoreDriverMode();
-    D.word_2646 = saved;
+    waitKey((key) => {
+        if ((key & 0x5f) === 0x50) return false;
+        restoreDriverMode();
+        D.word_2646 = saved;
+        then?.();
+        return true;
+    });
 }
 
 export function redrawPanel(): void {

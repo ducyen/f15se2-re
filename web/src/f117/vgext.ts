@@ -436,3 +436,24 @@ export function vgKeyScan(scan: number): void {
 export const sub_10a8_0000 = () => drawHud();
 export const sub_10a8_0004 = () => hudSetup();
 export const sub_10a8_0008 = () => hudLayout();
+
+// ---------------------------------------------------------------- key waits
+/**
+ * The original blocks in a few places until a key comes (pause, the quit question).
+ * Here the code hands the rest of its work to waitKey, and vgStep skips its frames,
+ * giving each key to the callback until that returns true.
+ */
+let keyWait: ((key: number) => boolean) | null = null;
+export function waitKey(onKey: (key: number) => boolean): void {
+    keyWait = onKey;
+}
+/** true while a wait is pending (the frame is to be skipped) */
+export function serviceKeyWait(): boolean {
+    if (!keyWait) return false;
+    const k = host.keyQueue.shift();
+    if (k !== undefined && keyWait(k)) keyWait = null;
+    return true;
+}
+export function cancelKeyWait(): void {
+    keyWait = null;
+}
