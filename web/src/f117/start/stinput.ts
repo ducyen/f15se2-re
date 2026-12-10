@@ -7,13 +7,13 @@ import { quitPrompt } from './stinit';
 import { drv_6b7a, drv_6b7f, drv_6b89, drv_6bb1, mouseButton, pollMouse, waitFrame } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
-export function pollMenuInput(timeout: number = 0): number {
+export async function pollMenuInput(timeout: number = 0): Promise<number> {
     timeout = i16(timeout);
     const key__ = new Int16Array(1);
     let u: number = 0;
     let resulta: number = 0;
     while (timeout !== 0) {
-        waitFrame();
+        (await waitFrame());
         timeout = i16(timeout - 1);
         resulta = u8(0);
         if (comm.commData.inputFlags & 1) {
@@ -38,7 +38,7 @@ export function pollMenuInput(timeout: number = 0): number {
         if (resulta) {
             break;
         }
-        waitFrame();
+        (await waitFrame());
         timeout = i16(timeout - 1);
         if (comm.commData.inputFlags & 1) {
             if (drv_6b89(0)) {
@@ -62,7 +62,7 @@ export function pollMenuInput(timeout: number = 0): number {
         if (drv_6b7a() === 0) {
             key__[0] = i16(drv_6b7f());
             if (key__[0] === 0x1000) {
-                quitPrompt();
+                (await quitPrompt());
             }
             poke_u8(key__, 1, 0);
             if (key__[0] === 0xd) {
@@ -79,10 +79,10 @@ export function pollMenuInput(timeout: number = 0): number {
     return i16(resulta);
 }
 
-export function waitMenuChoice(timeout: number = 0): number {
+export async function waitMenuChoice(timeout: number = 0): Promise<number> {
     timeout = i16(timeout);
     let unused: number = 0;
-    switch (u8(pollMenuInput(timeout))) {
+    switch (u8((await pollMenuInput(timeout)))) {
     case 0:
         return i16(0);
     case 1:

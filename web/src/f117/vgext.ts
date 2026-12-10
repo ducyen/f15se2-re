@@ -72,16 +72,29 @@ export function exit(code: number): never {
 }
 
 // ---------------------------------------------------------------- stdio on the game files
-interface OpenFile { data: Uint8Array; pos: number; }
+/** An open file; one opened for writing (name set) goes to the game files when closed. */
+interface OpenFile { data: Uint8Array; pos: number; name?: string; }
 const openFiles = new Map<number, OpenFile>();
 let nextHandle = 0x100;
-export function fopen(name: CPtr, _mode: CPtr): number {
+export function fopen(name: CPtr, mode: CPtr): number {
     const n = cstr(name).toUpperCase();
-    if (!host.files?.has(n)) return 0;
+    const write = typeof mode !== 'number' && cstr(mode).includes('w');
+    if (!write && !host.files?.has(n)) return 0;
     const h = nextHandle;
     nextHandle = nextHandle >= 0x7ff0 ? 0x100 : nextHandle + 2;
-    openFiles.set(h, { data: host.files.get(n), pos: 0 });
+    openFiles.set(h, write ? { data: new Uint8Array(0), pos: 0, name: n } : { data: host.files!.get(n), pos: 0 });
     return h;
+}
+export function fwrite(src: any, size: number, count: number, h: number): number {
+    const f = openFiles.get(h & 0xffff);
+    if (!f?.name) return 0;
+    const n = size * count, [b, o] = ptrBytes(src);
+    const grown = new Uint8Array(Math.max(f.data.length, f.pos + n));
+    grown.set(f.data);
+    grown.set(b.subarray(o, o + n), f.pos);
+    f.data = grown;
+    f.pos += n;
+    return count;
 }
 export function fread(dst: any, size: number, count: number, h: number): number {
     const f = openFiles.get(h & 0xffff);
@@ -93,7 +106,12 @@ export function fread(dst: any, size: number, count: number, h: number): number 
     return Math.floor(n / Math.max(1, size));
 }
 export function fclose(h: number) {
+    const f = openFiles.get(h & 0xffff);
     openFiles.delete(h & 0xffff);
+    if (f?.name && host.files) {
+        host.files.set(f.name, f.data);
+        host.onFileSaved?.(f.name, f.data);
+    }
     return 0;
 }
 export const fileno = (h: number) => h & 0xffff;

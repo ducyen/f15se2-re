@@ -62,24 +62,24 @@ export function loadIcons(): void {
     initCursor(D.imgCursor);
 }
 
-export function quitPrompt(): void {
+export async function quitPrompt(): Promise<void> {
     let savedf = new Uint8Array(768);
     let key: number = 0;
     drv_6bb1(0);
     copyMem(D.palette, savedf, 0x300);
-    fadeOut(1);
+    (await fadeOut(1));
     loadPicture(0x1f, 0);
     readFile(D.strAdvPal, D.palette);
-    fadeIn(1);
+    (await fadeIn(1));
     while (drv_6b7a() !== 0) {
     }
     if ((key = i16(drv_6b7f() & 0x5f)) === 89) {
         exitProgram(0);
     } else {
-        fadeOut(1);
+        (await fadeOut(1));
         drv_6a8a(1, 0, 0, 0, 0, 0, 0x140, 0xc8);
         copyMem(savedf, D.palette, 0x300);
-        fadeIn(1);
+        (await fadeIn(1));
     }
 }
 
@@ -91,7 +91,7 @@ export function readPicture(name_: any = 0, buf: any = 0): number {
     return i16(r);
 }
 
-export function fadePalette(pal: any = 0, from: number = 0, to: number = 0, speed: number = 0): void {
+export async function fadePalette(pal: any = 0, from: number = 0, to: number = 0, speed: number = 0): Promise<void> {
     from = i16(from);
     to = i16(to);
     speed = i16(speed);
@@ -102,7 +102,7 @@ export function fadePalette(pal: any = 0, from: number = 0, to: number = 0, spee
     let v: number = 0;
     let count: number = 0;
     while (D.palQueueLen !== 0) {
-        waitFrame();
+        (await waitFrame());
     }
     if (D.timerHooked) {
         while (drv_6bb1(2) !== 0) {

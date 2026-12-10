@@ -11,7 +11,7 @@ import { layoutText, orderAsc, orderDesc, restoreBoxRect, showTextBox } from './
 import { drv_6a8a, drv_6bb1, fillBox, getTicks, sprintf, srand, sub_826c } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
-export function quitAnimation(): number {
+export async function quitAnimation(): Promise<number> {
     let k: number = 0;
     let i: number = 0;
     drv_6bb1(0x1f);
@@ -25,13 +25,13 @@ export function quitAnimation(): number {
         if ((k = i16(D.quitSeqB[i])) !== (-1)) {
             drv_6a8a(3, D.quitRect[(k + 13) * 6 + 0], D.quitRect[(k + 13) * 6 + 1], 0, D.quitRect[(k + 13) * 6 + 2], D.quitRect[(k + 13) * 6 + 3], D.quitRect[(k + 13) * 6 + 4], D.quitRect[(k + 13) * 6 + 5]);
         }
-        if (pollMenuInput(8 - D.vblTicks)) {
+        if ((await pollMenuInput(8 - D.vblTicks))) {
             return i16(0);
         }
     }
     drv_6a8a(4, 0x1e, 0x6c, 0, 0x1e, 0x6c, 0x69, 0x5c);
-    pollMenuInput(0x78);
-    fadeOut(1);
+    (await pollMenuInput(0x78));
+    (await fadeOut(1));
     return 0; // falls off the end (AX unspecified in C)
 }
 
@@ -79,12 +79,12 @@ export function quizDraw(): void {
     drv_6a8a(1, 0, 0, 0, 0, 0, 0x140, 0xc8);
 }
 
-export function securityCheck(): void {
+export async function securityCheck(): Promise<void> {
     let cd: number = 0;
     let msg: any = 0;
     comm.commData.field22 = 0;
-    showScreen(0, quizDraw);
-    while ((cd = i16(runMenu(D.quizMenu))) === 0x63) {
+    (await showScreen(0, quizDraw));
+    while ((cd = i16((await runMenu(D.quizMenu)))) === 0x63) {
     }
     if (D.quizOrder[cd - 1] === D.quizAnswer) {
         comm.commData.field22 = 1;
@@ -95,7 +95,7 @@ export function securityCheck(): void {
     }
     hideCursor();
     showTextBox(msg, 0xa0, 0x5a, 4, 1, 0xa0);
-    waitMenuChoice(0xf0);
+    (await waitMenuChoice(0xf0));
     restoreBoxRect();
 }
 
@@ -147,14 +147,14 @@ export function loadoutDraw(): void {
     setMouse(0x10f, 0x94);
 }
 
-export function loadoutScreen(): number {
+export async function loadoutScreen(): Promise<number> {
     let slota: number = 0;
     let c: number = 0;
     slota = i8(0);
     c = i16(0);
-    showScreen(1, loadoutDraw);
+    (await showScreen(1, loadoutDraw));
     for (; ; ) {
-        switch (c = i16(runMenu(D.loadoutMenu))) {
+        switch (c = i16((await runMenu(D.loadoutMenu)))) {
         case 1:
         case 2:
         case 3:
@@ -178,7 +178,7 @@ export function loadoutScreen(): number {
                 drv_6bb1(0x22);
                 loadPicture(0xb, 2);
                 showTextBox(D.strNeedSpecial, 0xa0, 0x64, 4, 1, 0x78);
-                waitMenuChoice(0xd2);
+                (await waitMenuChoice(0xd2));
                 restoreBoxRect();
                 loadPicture(0xf, 2);
             } else {
@@ -323,14 +323,14 @@ export function drawWeight(): void {
     drv_6a8a(1, 0x76, 0x4d, 0, 0x76, 0x4d, 0x2c, 5);
 }
 
-export function sub_0f4e(): void {
+export async function sub_0f4e(): Promise<void> {
     D.byte_d096 = 0;
     D.rangeMax = 0;
     D.mapView = D.shownView = 1;
-    fadeOut(1);
+    (await fadeOut(1));
     loadPicture(2, 3);
     loadPicture(comm.gameData.theater + 0x10, 4);
     sub_826c(2);
-    briefingSetup();
+    (await briefingSetup());
     setMouse(0x110, 0x77);
 }

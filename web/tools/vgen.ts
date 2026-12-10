@@ -148,6 +148,8 @@ import { setNearSegment } from '${LIB}/cstd';`);
     L.push('const atCache = new Map<Function, Map<number, Struct>>();');
     L.push('/** A struct accessor for a near pointer (or the accessor itself). */');
     L.push('export function at<T extends Struct>(cls: new (m: Mem, o: number) => T, p: number | T): T {');
+    L.push('    // a struct array (as C passes one): its first element');
+    L.push('    if (Array.isArray(p)) return (p as unknown as T[])[0];');
     L.push("    if (typeof p !== 'number') return p;");
     L.push('    let c = atCache.get(cls);');
     L.push('    if (!c) atCache.set(cls, (c = new Map()));');

@@ -12,20 +12,51 @@ import { comm } from './comm';
 import { D, mem, loadDataSegment } from './stdata.generated';
 import { buildTargetList } from './stbrief';
 import { missionGenerate, exportWorldToComm } from './stgen';
-import { initPilot, initProgram, initWeapons } from './stmain';
+import { initPilot, initProgram, initWeapons, main } from './stmain';
+import { ExitSignal } from '../vgext';
 import { copyStruct } from '../../c/cstd';
 import { pageSeg } from '../../c/gfx';
 import { drv_6b11 } from './stext';
 
-/** Load START.EXE's data segment and make START the running program (a fresh COMM block). */
-export function loadStart(files: GameFiles): void {
+/**
+ * Load START.EXE's data segment and make START the running program: with a fresh
+ * COMM block, or (fresh false, back from a mission) keeping the one VGAME left.
+ */
+export function loadStart(files: GameFiles, fresh = true): void {
     host.files = files;
     const b = files.get('START.EXE');
     const img = exeImage(b);
     const dg = findDgroup(img, exeEntry(b));
-    clearLowMemory();
+    if (fresh) clearLowMemory();
     activateProgram(mem, dg);
     loadDataSegment(img, dg);
+}
+
+/** What F117.COM leaves in COMM and the BIOS area before running START. */
+function f117com(resume: boolean): void {
+    // 0:4F2: set on a return from a mission (the roster's current pilot is kept)
+    conv[0x4f2] = resume ? 1 : 0;
+    comm.commData.field22 = 1;
+    // the detail level VGAME reads (its commData->unk2e[4]): F117.COM leaves 3 on VGA
+    comm.commData.unk32 = 3;
+    // +0x20, VGAME's gfxInitResult: the segment of the third graphics page (the cockpit
+    // picture, also the source of the cockpit sprites such as the canopy corners)
+    new DataView(comm.commData.unk20.buffer, comm.commData.unk20.byteOffset, 2).setUint16(0, pageSeg(2), true);
+}
+
+/**
+ * START with its menus: returns its exit code (0xc, 0xd for a carrier mission;
+ * anything else means the player quit).
+ */
+export async function runStart(resume: boolean): Promise<number> {
+    f117com(resume);
+    try {
+        await main();
+    } catch (e) {
+        if (e instanceof ExitSignal) return e.code;
+        throw e;
+    }
+    return 0;
 }
 
 /**
@@ -34,18 +65,11 @@ export function loadStart(files: GameFiles): void {
  * crashes, the suggested weapons are kept, and the mission goes to COMM.
  * Returns START's exit code (0xc, or 0xd when the mission starts on a carrier).
  */
-export function startAutoMission(): number {
-    // what F117.COM leaves for START: the roster's current pilot (as on a return from a
-    // mission, 0:4F2) and field22 set (left 0, START forces the training theater)
-    conv[0x4f2] = 1;
-    comm.commData.field22 = 1;
-    // the detail level VGAME reads (its commData->unk2e[4]): F117.COM leaves 3 on VGA
-    comm.commData.unk32 = 3;
-    // +0x20, VGAME's gfxInitResult: the segment of the third graphics page (the cockpit
-    // picture, also the source of the cockpit sprites such as the canopy corners)
-    new DataView(comm.commData.unk20.buffer, comm.commData.unk20.byteOffset, 2).setUint16(0, pageSeg(2), true);
+export async function startAutoMission(): Promise<number> {
+    // as on a return from a mission: the roster's current pilot flies
+    f117com(true);
     initProgram();
-    initPilot();
+    (await initPilot());
     initWeapons();
     // mainMenu (DEBUG_AUTOSTART)
     copyStruct(comm.gameData, D.pilots[D.curPilot], 0x50);

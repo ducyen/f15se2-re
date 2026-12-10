@@ -12,13 +12,13 @@ import { drawImage, drawTextCentered, textWidth } from './stui';
 import { drv_69d1, drv_6a8a, drv_6b7a, drv_6b7f, drv_6bb1, isprint, itoa, ltoa, sprintf, strcpy, strlen, zeroMem } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
-export function rosterScreen(): number {
+export async function rosterScreen(): Promise<number> {
     let cl: number = 0;
     let item: number = 0;
     poke_i16(D.resumeFlag, 0, 0);
-    showScreen(7, rosterDraw);
+    (await showScreen(7, rosterDraw));
     for (; ; ) {
-        cl = i16(runMenu(D.rosterMenu));
+        cl = i16((await runMenu(D.rosterMenu)));
         switch (cl) {
         case 1:
         case 2:
@@ -32,7 +32,7 @@ export function rosterScreen(): number {
         case 10:
             switch (D.pilots[cl - 1].field4e) {
             case 0:
-                if (D.flag_d2a2 && (showMessage(D.msgChangePilot, 0x56, 0x46) === 2)) {
+                if (D.flag_d2a2 && ((await showMessage(D.msgChangePilot, 0x56, 0x46)) === 2)) {
                     continue;
                 }
                 D.flag_d2a2 = 0;
@@ -45,13 +45,13 @@ export function rosterScreen(): number {
                     comm.gameData.field3c = comm.gameData.field3c | 2;
                 }
                 queuePalette(0x100 - cl, ptrAdd(D.rgb11c4, 3), 1);
-                pilotSettings();
+                (await pilotSettings());
                 break;
             case 1:
-                showMessage(D.msgRetired, 0x56, 0x46);
+                (await showMessage(D.msgRetired, 0x56, 0x46));
                 break;
             case 2:
-                showMessage(D.msgDeceased, 0x56, 0x46);
+                (await showMessage(D.msgDeceased, 0x56, 0x46));
                 break;
             }
             break;
@@ -60,7 +60,7 @@ export function rosterScreen(): number {
             if ((item === 0) || (item > 10)) {
                 continue;
             }
-            if (D.flag_d2a2 && (showMessage(D.msgChangePilot, 0x56, 0x46) === 2)) {
+            if (D.flag_d2a2 && ((await showMessage(D.msgChangePilot, 0x56, 0x46)) === 2)) {
                 continue;
             }
             nameEntry(item - 1);
@@ -72,13 +72,13 @@ export function rosterScreen(): number {
             switch (comm.gameData.field4e) {
             case 0:
                 D.weaponUnavail[0] = D.weaponUnavail[1] = comm.gameData.field42;
-                saveRoster(1);
+                (await saveRoster(1));
                 return i16(0);
             case 1:
-                showMessage(D.msgRetired, 0x56, 0x46);
+                (await showMessage(D.msgRetired, 0x56, 0x46));
                 break;
             case 2:
-                showMessage(D.msgDeceased, 0x56, 0x46);
+                (await showMessage(D.msgDeceased, 0x56, 0x46));
                 break;
             }
             break;
@@ -261,7 +261,7 @@ export function nameEntry(i: number = 0): number {
     return 0; // falls off the end (AX unspecified in C)
 }
 
-export function pilotSettings(): void {
+export async function pilotSettings(): Promise<void> {
     let old: number = 0;
     let onei = new Int8Array(50);
     let k: number = 0;
@@ -290,7 +290,7 @@ export function pilotSettings(): void {
     sprintf(bufk, D.fmtRankName4, D.rankNames[comm.gameData.rank], lastWord(D.pilots[comm.gameData.pilotIdx].name));
     D.fillRect.fc = D.textCtx.fc = 3;
     D.fillRect.f4 = D.textCtx.f4 = 0x1c;
-    for (k = i16(0); (k < 0x32) && ((waitFrames(randomInt(6) + 6), ((bufk[k] !== 0) ? 1 : 0))); k = i16(k + 1)) {
+    for (k = i16(0); (k < 0x32) && (((await waitFrames(randomInt(6) + 6)), ((bufk[k] !== 0) ? 1 : 0))); k = i16(k + 1)) {
         onei[k] = bufk[k];
         onei[k + 1] = 0;
         if (textWidth(D.fillRect, onei) > 0x52) {
@@ -302,7 +302,7 @@ export function pilotSettings(): void {
     }
     doneb = i8(0);
     while (!doneb) {
-        ce = i16(runMenu(D.pilotMenu));
+        ce = i16((await runMenu(D.pilotMenu)));
         switch (ce) {
         case 1:
         case 2:

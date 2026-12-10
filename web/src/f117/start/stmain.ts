@@ -17,7 +17,7 @@ import { hideCursor, quitMenu, runMenu, showMessage, showScreen } from './stscre
 import { FP_OFF, FP_SEG, diskWritable, fclose, fopen, fread, fwrite, getTicks, srand, sub_851a, sub_8573, sub_860e, sub_8ca8 } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
-export function mainMenu(): void {
+export async function mainMenu(): Promise<void> {
     let donee: number = 0;
     let choice: number = 0;
     let first: number = 0;
@@ -30,33 +30,33 @@ export function mainMenu(): void {
     while (!donee) {
         if (choice === 0) {
             if (first) {
-                showScreen(5, drawPilotInfo);
+                (await showScreen(5, drawPilotInfo));
             }
             do {
-                choice = i16(runMenu(D.mainMenuDef));
+                choice = i16((await runMenu(D.mainMenuDef)));
             } while (choice === 0x63);
         }
         first = i8(1);
         switch (choice) {
         case 1:
             hideCursor();
-            choice = i16(coOffice());
+            choice = i16((await coOffice()));
             break;
         case 2:
             hideCursor();
-            choice = i16(briefingScreen());
+            choice = i16((await briefingScreen()));
             break;
         case 3:
             hideCursor();
-            choice = i16(loadoutScreen());
+            choice = i16((await loadoutScreen()));
             break;
         case 4:
             hideCursor();
-            choice = i16(rosterScreen());
+            choice = i16((await rosterScreen()));
             break;
         case 5:
             hideCursor();
-            donee = i8(quitMenu());
+            donee = i8((await quitMenu()));
             choice = i16(0);
             break;
         }
@@ -81,7 +81,7 @@ export function initWeapons(): void {
     D.weaponUnavail[0] = D.weaponUnavail[1] = comm.gameData.field42;
 }
 
-export function initPilot(): void {
+export async function initPilot(): Promise<void> {
     let i: number = 0;
     let p: any = 0;
     loadRoster();
@@ -104,7 +104,7 @@ export function initPilot(): void {
         comm.gameData.theater = 0;
         comm.gameData.field3c = comm.gameData.field3c | 2;
     }
-    saveRoster(0);
+    (await saveRoster(0));
 }
 
 export function loadRoster(): void {
@@ -118,7 +118,7 @@ export function loadRoster(): void {
     fclose(fp);
 }
 
-export function saveRoster(showErrors: number = 0): void {
+export async function saveRoster(showErrors: number = 0): Promise<void> {
     showErrors = i8(showErrors);
     let ud: number = 0;
     let i: number = 0;
@@ -132,10 +132,10 @@ export function saveRoster(showErrors: number = 0): void {
             }
             fclose(fp);
         } else if (showErrors) {
-            showMessage(D.msgRosterWrite, 0x56, 0x46);
+            (await showMessage(D.msgRosterWrite, 0x56, 0x46));
         }
     } else if (showErrors) {
-        showMessage(D.msgDiskProtected, 0x56, 0x46);
+        (await showMessage(D.msgDiskProtected, 0x56, 0x46));
     }
 }
 
@@ -164,13 +164,13 @@ export function initPointers(): void {
     // commData/gameData: the COMM segment found at 0:4F0 is fixed here (./comm).
 }
 
-export function main(): void {
+export async function main(): Promise<void> {
     initProgram();
     if ((peek_i16(D.resumeFlag, 0)) !== 0) {
     }
-    initPilot();
+    (await initPilot());
     initWeapons();
-    mainMenu();
+    (await mainMenu());
     exportWorldToComm(); // the original pushes a stray 0x42
     comm.commData.field26 = 3;
     comm.commData.field28 = 0;

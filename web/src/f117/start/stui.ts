@@ -8,7 +8,7 @@ import { quitPrompt } from './stinit';
 import { waitMenuChoice } from './stinput';
 import { exitProgram } from './stmisc';
 import { drawText, menuItemAt, queuePalette } from './stscreen';
-import { FP_OFF, FP_SEG, abs, dos_close, dos_open, dos_read, drawLine, drv_69d1, drv_6a26, drv_6a8a, drv_6aa3, drv_6b7a, drv_6b7f, drv_6b89, drv_6bb1, fillBox, memcpy, mouseButton, pointDistance, pollMouse, setPalette, sprintf, strcat, strcpy, strlen, sub_85a7, sub_8c15, sub_8c7c, waitFrame } from './stext';
+import { FP_OFF, FP_SEG, abs, dos_close, dos_open, dos_read, drawLine, drv_69d1, drv_6a26, drv_6a8a, drv_6aa3, drv_6b7a, drv_6b7f, drv_6b89, drv_6bb1, fillBox, memcpy, mouseButton, pointDistance, pollMouse, setPalette, sprintf, strcat, strcpy, strlen, sub_85a7, sub_8c15, sub_8c7c, waitFrame, biosTicks } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
 export function animRunning(): number {
@@ -132,10 +132,10 @@ export function flushKeys(): void {
     }
 }
 
-export function waitButton(): number {
+export async function waitButton(): Promise<number> {
     const key__ = new Int16Array(1);
     for (; ; ) {
-        waitFrame();
+        (await waitFrame());
         if (comm.commData.inputFlags & 1) {
             if (drv_6b89(0)) {
                 return i16(1);
@@ -156,7 +156,7 @@ export function waitButton(): number {
         if (drv_6b7a() === 0) {
             key__[0] = i16(drv_6b7f());
             if (key__[0] === 0x1000) {
-                quitPrompt();
+                (await quitPrompt());
             }
             poke_u8(key__, 1, 0);
             if (key__[0] === 0xd) {
@@ -227,12 +227,11 @@ export function startAnim(page: number = 0, frames: any = 0, script: any = 0, co
 }
 
 export function paletteWait(pal: any = 0): void {
-    let end: number = 0;
-    end = u32((peek_u32(0x40006c, 0)) + 4);
-    while ((peek_u32(0x40006c, 0)) < end) {
-        setPalette(pal);
-        ++D.byte_b304;
-    }
+    // the original sets the palette until the BIOS tick count (0:46C) has moved 4 on;
+    // here that count moves only between frames (waitFrame), so: once, and the 4 ticks
+    setPalette(pal);
+    ++D.byte_b304;
+    biosTicks(4);
 }
 
 export function updateHover(): void {
@@ -294,7 +293,7 @@ export function drawMapCircle(x: number = 0, y: number = 0, r: number = 0, color
     }
 }
 
-export function drawMapLine(x1: number = 0, y1: number = 0, x2: number = 0, y2: number = 0, hit: number = 0): number {
+export async function drawMapLine(x1: number = 0, y1: number = 0, x2: number = 0, y2: number = 0, hit: number = 0): Promise<number> {
     x1 = i16(x1);
     y1 = i16(y1);
     x2 = i16(x2);
@@ -332,7 +331,7 @@ export function drawMapLine(x1: number = 0, y1: number = 0, x2: number = 0, y2: 
     y1 = i16((y1 << 6) + 0x20);
     for (ie = i16(0); ie < n; ie = i16(ie + 1)) {
         if (!hit) {
-            hit = i16(waitMenuChoice(1));
+            hit = i16((await waitMenuChoice(1)));
         }
         x2 = i16(x1 >> 6);
         y2 = i16(y1 >> 6);
@@ -383,7 +382,7 @@ export function drawMapLabel(s: any = 0, a: any = 0, b: any = 0, c: any = 0): vo
     drawText(D.textCtx, s, lx, ly);
 }
 
-export function menuInput(menu: any = 0): number {
+export async function menuInput(menu: any = 0): Promise<number> {
     let bestDistm: number = 0;
     let result: number = 0;
     let dh: number = 0;
@@ -427,7 +426,7 @@ export function menuInput(menu: any = 0): number {
         }
         break;
     case 0x1000:
-        quitPrompt();
+        (await quitPrompt());
         break;
     case 0x4800:
     case 0x4b00:

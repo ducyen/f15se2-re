@@ -11,23 +11,23 @@ import { drawButton, drawFrame, layoutText, menuInput } from './stui';
 import { decodePicture, drv_69d1, drv_6a8a, drv_6b11, drv_6b16, drv_6bb1, fillBox, sprintf, sub_826c, sub_845a, sub_85a7, waitFrame } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
-export function quitMenu(): number {
+export async function quitMenu(): Promise<number> {
     if ((D.worldObjects[D.targets[0].baseIdx].targetFlags & 0x200) === 0) {
-        showScreen(4, drawQuitScreen);
+        (await showScreen(4, drawQuitScreen));
     } else {
-        showScreen(0x20, 0);
+        (await showScreen(0x20, 0));
     }
     if (D.flag_d2a2 === 0) {
-        showMessage(D.msgNoMission, 0xa5, 0x9e);
+        (await showMessage(D.msgNoMission, 0xa5, 0x9e));
         return i16(0);
     }
-    switch (showMessage(D.msgQuit, 0xa1, 0xa4)) {
+    switch ((await showMessage(D.msgQuit, 0xa1, 0xa4))) {
     case 1:
         copyStruct(D.drvArea67e0, D.bytes11be, 3);
         hideCursor();
-        waitFrames(0x14);
+        (await waitFrames(0x14));
         if ((D.worldObjects[D.targets[0].baseIdx].targetFlags & 0x200) === 0) {
-            quitAnimation();
+            (await quitAnimation());
         }
         drv_6b11();
         fillBox(D.fillRect, 0, D.fillRect.f4 = 0, 0x13f, 0xc8);
@@ -40,22 +40,22 @@ export function quitMenu(): number {
     return 0; // falls off the end (AX unspecified in C)
 }
 
-export function waitFrames(n: number = 0): void {
+export async function waitFrames(n: number = 0): Promise<void> {
     n = i16(n);
     while (n !== 0) {
-        waitFrame();
+        (await waitFrame());
         n = i16(n - 1);
     }
 }
 
-export function fadeIn(speed: number = 0): void {
+export async function fadeIn(speed: number = 0): Promise<void> {
     speed = i16(speed);
-    fadePalette(D.palette, 0, 0x100, speed);
+    (await fadePalette(D.palette, 0, 0x100, speed));
 }
 
-export function fadeOut(speed: number = 0): void {
+export async function fadeOut(speed: number = 0): Promise<void> {
     speed = i16(speed);
-    fadePalette(D.palette, 0x100, 0, speed);
+    (await fadePalette(D.palette, 0x100, 0, speed));
 }
 
 export function loadPicture(pic: number = 0, page: number = 0): void {
@@ -68,20 +68,20 @@ export function loadPicture(pic: number = 0, page: number = 0): void {
     decodePicture(D.worldBufSeg, D.pageSegs[page]);
 }
 
-export function showScreen(pic: number = 0, draw: any = 0): void {
+export async function showScreen(pic: number = 0, draw: any = 0): Promise<void> {
     pic = i16(pic);
-    fadeOut(1);
+    (await fadeOut(1));
     loadPicture(pic, 1);
     sub_826c(pic);
     drv_6a8a(1, 0, 0, 0, 0, 0, 0x140, 0xc8);
     if (draw) {
-        callNear(draw);
+        (await callNear(draw));
     }
-    fadeIn(1);
+    (await fadeIn(1));
     drv_6b16();
 }
 
-export function runMenu(menu: any = 0): number {
+export async function runMenu(menu: any = 0): Promise<number> {
     let keyf: number = 0;
     let result: number = 0;
     result = i16(0);
@@ -89,11 +89,11 @@ export function runMenu(menu: any = 0): number {
         if (comm.commData.inputFlags & 1) {
             sub_845a();
         }
-        waitFrame();
+        (await waitFrame());
         if (at(Menu, menu).draw) {
-            callNear(at(Menu, menu).draw);
+            (await callNear(at(Menu, menu).draw));
         }
-        keyf = i8(menuInput(menu));
+        keyf = i8((await menuInput(menu)));
         if (keyf !== 0) {
             if (keyf === 1) {
                 if ((result = i16(menuItemAt(at(Menu, menu).items, at(Menu, menu).count))) !== 0) {
@@ -196,7 +196,7 @@ export function drawText(ctx: any = 0, s: any = 0, x: number = 0, y: number = 0)
     drv_69d1(ctx, s);
 }
 
-export function showMessage(box: any = 0, x: number = 0, y: number = 0): number {
+export async function showMessage(box: any = 0, x: number = 0, y: number = 0): Promise<number> {
     x = i16(x);
     y = i16(y);
     let u1i: number = 0;
@@ -211,14 +211,14 @@ export function showMessage(box: any = 0, x: number = 0, y: number = 0): number 
     copyStruct(ptrAdd(D.palette, 0xe8 * 3), D.rgb11c4, 3);
     copyStruct(ptrAdd(D.palette, 0xe7 * 3), ptrAdd(D.palette, 0xe8 * 3), 3);
     queuePalette(0xe7, ptrAdd(D.palette, 0xe7 * 3), 2);
-    waitFrame();
+    (await waitFrame());
     drawBox(box, x, y);
     copyStruct(D.msgMenu, at(MsgBox, box).menu, 132);
     setMouse(D.msgMenu.items[0].x2 - 3, D.msgMenu.items[0].y2 - 3);
     do {
-        result = i16(runMenu(D.msgMenu));
+        result = i16((await runMenu(D.msgMenu)));
     } while (result === 0x63);
-    waitFrames(6);
+    (await waitFrames(6));
     restoreBox(box, x, y);
     D.byte_d096 = saved;
     setMouse(mx, my);

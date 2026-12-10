@@ -11,14 +11,14 @@ import { describeTarget, drawImage, drawMapCircle, drawMapLabel, drawMapLine, dr
 import { drv_6a8a, drv_6bb1, fillBox, sprintf, strcat, strlen, sub_826c, waitFrame } from './stext';
 void D; void ADDR; void mem; void comm; void at;
 
-export function briefingScreen(): number {
+export async function briefingScreen(): Promise<number> {
     let i: number = 0;
     let unused: number = 0;
     let c: number = 0;
     let itema: number = 0;
-    sub_0f4e();
+    (await sub_0f4e());
     for (; ; ) {
-        switch (c = i16(runMenu(D.briefMenu))) {
+        switch (c = i16((await runMenu(D.briefMenu)))) {
         case 1:
             D.mapView = 1;
             break;
@@ -37,7 +37,7 @@ export function briefingScreen(): number {
                     at(WorldObject, ptrAdd(D.worldObjects, (D.briefTargets[(i) * 2 + 1]) * 16)).targetFlags = at(WorldObject, ptrAdd(D.worldObjects, (D.briefTargets[(i) * 2 + 1]) * 16)).targetFlags | 0x4000;
                 }
             }
-            drawBriefMap(1);
+            (await drawBriefMap(1));
             break;
         case 5:
             for (i = u16(0); i < D.briefTargetCount; i = u16(i + 1)) {
@@ -48,17 +48,17 @@ export function briefingScreen(): number {
                     D.worldObjects[D.briefTargets[(i) * 2 + 1]].targetFlags = D.worldObjects[D.briefTargets[(i) * 2 + 1]].targetFlags & (~0x4000);
                 }
             }
-            drawBriefMap(1);
+            (await drawBriefMap(1));
             break;
         case 6:
-            missionOrders();
+            (await missionOrders());
             break;
         case 7:
             hideCursor();
             return i16(3);
         case 8:
             D.flag_d2a2 = 0;
-            briefingSetup();
+            (await briefingSetup());
             break;
         case 0x63:
             hideCursor();
@@ -72,7 +72,7 @@ export function briefingScreen(): number {
                 restoreBoxRect();
             }
             D.rangeMax = D.rangeMax ^ 1;
-            drawBriefMap(1);
+            (await drawBriefMap(1));
             if (itema > 8) {
                 showSiteInfo(itema - 9);
             }
@@ -86,7 +86,7 @@ export function briefingScreen(): number {
                     D.worldObjects[D.briefTargets[(c - 9) * 2 + 1]].targetFlags = D.worldObjects[D.briefTargets[(c - 9) * 2 + 1]].targetFlags ^ 0x4000;
                 }
                 restoreBoxRect();
-                drawBriefMap(1);
+                (await drawBriefMap(1));
                 queuePalette(c + 0xb7, ptrAdd(D.rgb11ac, 3), 1);
                 showSiteInfo(c - 9);
             }
@@ -98,7 +98,7 @@ export function briefingScreen(): number {
             }
             queuePalette(0x100 - D.mapView, ptrAdd(D.rgb11c4, 3), 1);
             D.shownView = D.mapView;
-            drawBriefMap(1);
+            (await drawBriefMap(1));
         }
     }
 }
@@ -135,33 +135,33 @@ export function briefHover(): void {
     D.byte_d096 = item;
 }
 
-export function briefingSetup(): void {
+export async function briefingSetup(): Promise<void> {
     drv_6a8a(3, 0, 0, 0, 0, 0, 0x140, 0xc8);
     drv_6a8a(3, 0, 0, 1, 0, 0, 0x140, 0xc8);
     copyStruct(ptrAdd(D.palette, 0xff * 3), copyStruct(ptrAdd(D.palette, 0xfe * 3), copyStruct(ptrAdd(D.palette, 0xfd * 3), D.rgb11c4, 3), 3), 3);
     copyStruct(ptrAdd(D.palette, (0x100 - D.mapView) * 3), ptrAdd(D.rgb11c4, 3), 3);
-    fadeIn(1);
-    waitMenuChoice(10);
+    (await fadeIn(1));
+    (await waitMenuChoice(10));
     if (D.flag_d2a2 === 0) {
         showTextBox(D.strDecoding, 0xa0, 0x64, 4, 1, 0xa0);
         missionGenerate();
-        waitMenuChoice(0x46);
+        (await waitMenuChoice(0x46));
         restoreBoxRect();
     }
     buildTargetList();
     drv_6a8a(4, 0, 0, 1, 0, 0, 0x140, 0xa9);
     drv_6a8a(4, 0, 0, 0, 0, 0, 0x140, 0xa9);
-    drawBriefMap(0);
+    (await drawBriefMap(0));
     D.flag_d2a2 = 1;
     showHelpText(0);
     D.byte_d096 = 0;
 }
 
-export function drawBriefMap(flag: number = 0): void {
+export async function drawBriefMap(flag: number = 0): Promise<void> {
     flag = i8(flag);
     drv_6a8a(4, 0, 0, 1, 0, 0, 0x140, 0xa9);
-    flag = i8(drawTargetMarkers(flag));
-    drawRoute(flag);
+    flag = i8((await drawTargetMarkers(flag)));
+    (await drawRoute(flag));
     switch (D.mapView) {
     case 1:
     case 2:
@@ -172,11 +172,11 @@ export function drawBriefMap(flag: number = 0): void {
         break;
     }
     drawImage(D.textCtx, 0xe5, 0x32, D.imgCompass);
-    waitFrame();
+    (await waitFrame());
     drv_6a8a(1, 0, 0, 0, 0, 0, 0x140, 0xa9);
 }
 
-export function drawRoute(flag: number = 0): void {
+export async function drawRoute(flag: number = 0): Promise<void> {
     flag = i8(flag);
     let t1xb: number = 0;
     let namen: any = 0;
@@ -211,35 +211,35 @@ export function drawRoute(flag: number = 0): void {
         namen = D.wldOffsets[(at(WorldObject, starta).unitRef ? at(WorldObject, starta).unitRef : u8(at(WorldObject, starta).objectIdx))];
         sprintf(bufb, D.fmtDepart1, namen, D.timeStr1);
         showTextBox(bufb, sxd, syc + 0x18, 3, 1, 0x78);
-        flag = i8(waitMenuChoice(0xf0));
+        flag = i8((await waitMenuChoice(0xf0)));
         restoreBoxRect();
     }
-    flag = i8(drawMapLine(sxd, syc, t1xb, t1y, flag));
+    flag = i8((await drawMapLine(sxd, syc, t1xb, t1y, flag)));
     drawImage(D.fillRect, t1xb - 1, t1y - 1, D.imgTarget);
     drawImage(D.textCtx, t1xb - 1, t1y - 1, D.imgTarget);
     if (flag === 0) {
         describeTarget(D.targets[0], bufb);
         showTextBox(bufb, t1xb, t1y + 0x18, 3, 1, 0x78);
-        flag = i8(waitMenuChoice(0xf0));
+        flag = i8((await waitMenuChoice(0xf0)));
         restoreBoxRect();
     }
-    flag = i8(drawMapLine(t1xb, t1y, t2x, t2y, flag));
+    flag = i8((await drawMapLine(t1xb, t1y, t2x, t2y, flag)));
     drawImage(D.fillRect, t2x - 1, t2y - 1, D.imgTarget);
     drawImage(D.textCtx, t2x - 1, t2y - 1, D.imgTarget);
     if (flag === 0) {
         describeTarget(D.targets[1], bufb);
         showTextBox(bufb, t2x, t2y + 0x18, 3, 1, 0x78);
-        flag = i8(waitMenuChoice(0xf0));
+        flag = i8((await waitMenuChoice(0xf0)));
         restoreBoxRect();
     }
-    flag = i8(drawMapLine(t2x, t2y, lxk, lyj, flag));
+    flag = i8((await drawMapLine(t2x, t2y, lxk, lyj, flag)));
     drawImage(D.fillRect, lxk - 1, lyj - 2, D.imgBase);
     drawImage(D.textCtx, lxk - 1, lyj - 2, D.imgBase);
     if (flag === 0) {
         namen = D.wldOffsets[(at(WorldObject, land).unitRef ? at(WorldObject, land).unitRef : u8(at(WorldObject, land).objectIdx))];
         sprintf(bufb, D.fmtLand1, namen);
         showTextBox(bufb, lxk, lyj + 0x18, 3, 1, 0x78);
-        flag = i8(waitMenuChoice(0xf0));
+        flag = i8((await waitMenuChoice(0xf0)));
         restoreBoxRect();
     }
     at(TextCtx, ctx).f4 = 1;
@@ -292,7 +292,7 @@ export function drawSiteRanges(): void {
     queuePalette(0xc0, ptrAdd(D.palette, 0xc0 * 3), D.briefTargetCount);
 }
 
-export function drawTargetMarkers(flag: number = 0): number {
+export async function drawTargetMarkers(flag: number = 0): Promise<number> {
     flag = i8(flag);
     let x2: number = 0;
     let i: number = 0;
@@ -302,7 +302,7 @@ export function drawTargetMarkers(flag: number = 0): number {
     let sega: number = 0;
     for (i = u16(0); i < D.briefTargetCount; i = u16(i + 1)) {
         if (flag === 0) {
-            flag = i8(waitMenuChoice(8));
+            flag = i8((await waitMenuChoice(8)));
             drv_6bb1(0x1c);
         }
         wo = D.worldObjects[D.briefTargets[(i) * 2 + 0]];
@@ -541,7 +541,7 @@ export function buildTargetList(): void {
     D.briefMenu.count = D.briefTargetCount + 8;
 }
 
-export function missionOrders(): void {
+export async function missionOrders(): Promise<void> {
     let namen: any = 0;
     let titlem: any = 0;
     let padj: number = 0;
@@ -577,11 +577,11 @@ export function missionOrders(): void {
     drawText(ctx, bufb, 0x26, 0x43);
     drawTargetSummary(ctx, 0);
     drawTargetSummary(ctx, 1);
-    fadeOut(1);
+    (await fadeOut(1));
     sub_826c(3);
     drv_6a8a(4, 0, 0, 0, 0, 0, 0x140, 0xc8);
-    fadeIn(1);
-    if (waitButton() !== 2) {
+    (await fadeIn(1));
+    if ((await waitButton()) !== 2) {
         loadPicture(9, 4);
         drv_6a8a(0, 0x26, 0xba, 4, 0x26, 0, 0x104, 0xe);
         drawText(ctx, D.strFlightPlan, 0x26, 0x12);
@@ -604,18 +604,18 @@ export function missionOrders(): void {
         }
         sprintf(bufb, D.fmtFuel, comm.commData.flightTime);
         drawText(ctx, bufb, 0x26, 0xa8);
-        fadeOut(1);
+        (await fadeOut(1));
         drv_6a8a(4, 0, 0, 0, 0, 0, 0x140, 0xc8);
-        fadeIn(1);
-        waitButton();
+        (await fadeIn(1));
+        (await waitButton());
     }
-    fadeOut(1);
+    (await fadeOut(1));
     loadPicture(comm.gameData.theater + 0x10, 4);
     drv_6a8a(1, 0, 0, 0, 0, 0, 0x140, 0xc8);
     sub_826c(2);
     copyStruct(ptrAdd(D.palette, (0x100 - D.mapView) * 3), ptrAdd(D.rgb11c4, 3), 3);
     D.byte_d096 = 0;
-    fadeIn(1);
+    (await fadeIn(1));
     setMouse(0x110, 0x86);
 }
 

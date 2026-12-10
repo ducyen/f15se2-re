@@ -20,7 +20,7 @@ const dir = dataDir('F117_DATA_DIR');
 if (!dir) throw new Error('set F117_DATA_DIR');
 const files = await GameFiles.fromFileList(fs.readdirSync(dir).filter(n => fs.statSync(path.join(dir, n)).isFile()).map(n => new File([fs.readFileSync(path.join(dir, n))], n)));
 loadStart(files);
-const code = startAutoMission();
+const code = await startAutoMission();
 console.log(`START exit ${code.toString(16)}: theater ${comm.gameData.theater} targets`, SD.targets[0].targetIdx, SD.targets[1].targetIdx, 'types', SD.targets[0].missionType, SD.targets[1].missionType, 'start', SD.playerStartLoc);
 { const { conv, COMM_SEG } = await import('../src/f117/farmem'); const b = COMM_SEG * 16 + 0x7a; console.log('COMM world words', Array.from({ length: 6 }, (_, i) => conv[b + 2 * i] | (conv[b + 2 * i + 1] << 8))); }
 // F117_DAY: a day mission (START picks night most of the time)

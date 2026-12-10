@@ -11,6 +11,8 @@ setNearSegment(mem.buf);
 const atCache = new Map<Function, Map<number, Struct>>();
 /** A struct accessor for a near pointer (or the accessor itself). */
 export function at<T extends Struct>(cls: new (m: Mem, o: number) => T, p: number | T): T {
+    // a struct array (as C passes one): its first element
+    if (Array.isArray(p)) return (p as unknown as T[])[0];
     if (typeof p !== 'number') return p;
     let c = atCache.get(cls);
     if (!c) atCache.set(cls, (c = new Map()));

@@ -39,17 +39,17 @@ export function coDraw(): void {
     drawTheaterName();
 }
 
-export function coOffice(): number {
+export async function coOffice(): Promise<number> {
     let prev: number = 0;
     let i: number = 0;
     let y: number = 0;
     let x: number = 0;
     let c: number = 0;
-    showScreen(6, coDraw);
+    (await showScreen(6, coDraw));
     for (; ; ) {
-        c = i16(runMenu(D.coMenu));
+        c = i16((await runMenu(D.coMenu)));
         if ((D.flag_d2a2 !== 0) && (c < 0x11)) {
-            if (showMessage(D.msgNewMission, 0x56, 0x46) === 2) {
+            if ((await showMessage(D.msgNewMission, 0x56, 0x46)) === 2) {
                 c = i16(0);
             } else {
                 D.flag_d2a2 = 0;
@@ -65,7 +65,7 @@ export function coOffice(): number {
         case 8:
         case 9:
             if (comm.commData.field22 === 0) {
-                showMessage(D.msgClearance, 0x46, 0x3c);
+                (await showMessage(D.msgClearance, 0x46, 0x3c));
                 break;
             }
         case 4:
@@ -101,18 +101,18 @@ export function coOffice(): number {
             return i16(0);
         case 0x11:
             hideCursor();
-            saveRoster(0);
+            (await saveRoster(0));
             if (D.coChanged) {
                 startAnim(4, D.coAnimFrames, D.coAnimScriptOut, 7);
             }
             i = i16(0);
             do {
-                waitFrame();
+                (await waitFrame());
                 drv_6a8a(2, i + 0xf1, 0xa7, 0, i + 0x102, 0xbc, 1, 0xc);
                 animateStep();
                 i = i16(i + 1);
             } while (i < 0x3e);
-            waitFrames(0x1e);
+            (await waitFrames(0x1e));
             return i16(0);
         }
         if (c > 9) {

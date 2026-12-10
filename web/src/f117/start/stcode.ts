@@ -23,8 +23,8 @@ import { CODE } from './stdata.generated';
 let byAddr: Map<number, () => unknown> | null = null;
 const reported = new Set<number>();
 
-export function callNear(f: number | (() => unknown)): void {
-    if (typeof f === 'function') { f(); return; }
+export async function callNear(f: number | (() => unknown)): Promise<void> {
+    if (typeof f === 'function') { await f(); return; }
     if (!byAddr) {
         const mods: Record<string, unknown>[] = [stalloc, stbrief, stco, stgen, stinit, stinput, stload, stmain, stmisc, stpilot, strgen, stroster, stscreen, stterr, stui];
         byAddr = new Map();
@@ -34,7 +34,7 @@ export function callNear(f: number | (() => unknown)): void {
         }
     }
     const fn = byAddr.get(f & 0xffff);
-    if (fn) fn();
+    if (fn) await fn();
     else if (!reported.has(f)) {
         reported.add(f);
         console.warn(`start: no routine at code address 0x${f.toString(16)}`);
