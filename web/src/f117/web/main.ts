@@ -10,6 +10,7 @@ import { Keyboard } from '../../egame/keyboard';
 import { loadStart, runStart, startAutoMission } from '../start/stboot';
 import { startHost } from '../start/stext';
 import { loadVgame, vgFinish, vgStart, vgStep } from '../vgboot';
+import { loadEnd, runEnd } from '../end/enboot';
 import { D } from '../vgdata.generated';
 import { dac, ExitSignal, sound, vgKeyScan } from '../vgext';
 import { F117Sound, type F117SoundDevice } from './f117sound';
@@ -51,7 +52,7 @@ host.onFileSaved = (name, data) => {
     localStorage.setItem(SAVE_PREFIX + name, btoa(String.fromCharCode(...data)));
 };
 
-const NEEDED = ['START.EXE', 'VGAME.EXE', 'ROSTER.FIL', '256PIT.PIC'];
+const NEEDED = ['START.EXE', 'VGAME.EXE', 'END.EXE', 'ROSTER.FIL', '256PIT.PIC'];
 let files: GameFiles | null = null;
 function useFiles(f: GameFiles) {
     const missing = NEEDED.filter(n => !f.has(n));
@@ -118,6 +119,7 @@ function run() {
 }
 function end(msg: string, err?: unknown) {
     cancelAnimationFrame(raf);
+    const flown = flying && !err;
     if (flying) {
         flying = false;
         try { vgFinish(); } catch { /* the flight state may be broken after an error */ }
@@ -127,7 +129,10 @@ function end(msg: string, err?: unknown) {
     draw();
     status.textContent = msg;
     canvas.classList.remove('start');
-    if (playing) void startScreens(true);
+    // F117.COM: after a flight END (the debriefing), then START with the roster; VGAME's
+    // exit code 0 (Alt-Q, quit) leaves the game
+    if (playing && flown && D.exitCode !== 0) void endScreens();
+    else if (playing) void startScreens(true);
     else fly.disabled = play.disabled = false;
 }
 
@@ -164,6 +169,20 @@ async function startScreens(resume: boolean) {
         return end(`START exit ${code.toString(16)}.`);
     }
     fly_(code);
+}
+async function endScreens() {
+    status.textContent = 'END.';
+    host.keyQueue.length = 0;
+    keyboard.attach(window);
+    canvas.classList.add('start');
+    try {
+        loadEnd(files!);
+        await runEnd();
+    } catch (err) {
+        console.error(err);
+        status.textContent = `END error: ${(err as Error).message}`;
+    }
+    await startScreens(true);
 }
 function fly_(code: number) {
     canvas.classList.remove('start');

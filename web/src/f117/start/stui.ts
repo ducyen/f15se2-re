@@ -719,7 +719,7 @@ export function layoutText(ctx: any = 0, s: any = 0, x: number = 0, y: number = 
         for (;;) {
             if (!back) {
                 if ((peek_i8(pm, 0)) === 32) break;
-                if (((((peek_i8(pm, 0)) === 0) || ((peek_i8(pm, 0)) === 10)) || ((peek_i8(pm, 0)) === 45)) || (pm <= s)) break; // out2
+                if (((((peek_i8(pm, 0)) === 0) || ((peek_i8(pm, 0)) === 10)) || ((peek_i8(pm, 0)) === 45)) || (ptrDiff(pm, s) <= 0)) break; // out2
             }
             back = false;
             pm = ptrAdd(pm, -1);

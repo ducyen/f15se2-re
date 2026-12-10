@@ -4,7 +4,7 @@
  * and every routine that can reach them become async, and their calls are awaited.
  * The same as c2ts's C2TS_ASYNC, but on the hand-fixed TypeScript.
  *
- *   npx tsx tools/f117-asyncify.ts [extra seed names...]
+ *   [F117_DIR=end] npx tsx tools/f117-asyncify.ts [extra seed names...]
  *
  * Calls are matched by name (START's routine names are unique across its files); a call
  * to an async routine inside a nested function is reported, not rewritten. Parsing is
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
 
 type Node = { type: string; start: number; end: number; [k: string]: unknown };
-const dir = path.join(import.meta.dirname, '../src/f117/start');
+const dir = path.join(import.meta.dirname, '../src/f117/' + (process.env.F117_DIR ?? 'start'));
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.ts') && !f.endsWith('.generated.ts'));
 const seeds = ['waitFrame', 'callNear', ...process.argv.slice(2)];
 

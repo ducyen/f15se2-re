@@ -1,0 +1,93 @@
+/**
+ * F-117A: END (the debriefing) after a short flight, headless:  npx tsx tests/f117-end.ts
+ * START without its menus makes the mission, VGAME flies F117_FLY frames (default 200),
+ * then the flight ends with F117_RESULT (endFlight: 0 landed, 1 crashed; default 1) and
+ * END runs, an Enter every F117_ENTER frames (default 40), with a shot of page 0 just
+ * before each: F117_OUT/f117-end-montage.png. Needs F117_DATA_DIR (web/.env.local).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { GameFiles } from '../src/data/gameFiles';
+import { loadStart, startAutoMission } from '../src/f117/start/stboot';
+import { startHost } from '../src/f117/start/stext';
+import { loadVgame, vgFinish, vgStart, vgStep } from '../src/f117/vgboot';
+import { timerTick } from '../src/f117/vgtimer';
+import { D } from '../src/f117/vgdata.generated';
+import { endFlight } from '../src/f117/vgmissn';
+import { loadEnd, runEnd } from '../src/f117/end/enboot';
+import { comm } from '../src/f117/end/comm';
+import { host } from '../src/egame/host';
+import { gfx } from '../src/c/gfx';
+import { dac } from '../src/f117/vgext';
+import { dataDir } from './headless';
+
+const dir = dataDir('F117_DATA_DIR');
+if (!dir) throw new Error('set F117_DATA_DIR');
+const files = await GameFiles.fromFileList(fs.readdirSync(dir).filter(n => fs.statSync(path.join(dir, n)).isFile()).map(n => new File([fs.readFileSync(path.join(dir, n))], n)));
+const out = process.env.F117_OUT ?? '.';
+const fly = Number(process.env.F117_FLY ?? 200);
+const result = Number(process.env.F117_RESULT ?? 1);
+const enterEvery = Number(process.env.F117_ENTER ?? 40);
+const limit = Number(process.env.F117_FRAMES ?? 2000);
+
+function rgb(): Buffer {
+    const px = gfx.pages[0], b = Buffer.alloc(320 * 200 * 3);
+    for (let i = 0; i < 320 * 200; i++) for (let c = 0; c < 3; c++) b[i * 3 + c] = (dac[px[i] * 3 + c] * 255) / 63;
+    return b;
+}
+function png(name: string, img: Buffer, w: number, h: number) {
+    const raw = Buffer.alloc(h * (1 + w * 3));
+    for (let y = 0; y < h; y++) img.copy(raw, y * (1 + w * 3) + 1, y * w * 3, (y + 1) * w * 3);
+    const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+    const crc = (b: Buffer) => { let c = ~0; for (const v of b) c = crcT[(c ^ v) & 0xff] ^ (c >>> 8); return ~c >>> 0; };
+    const chunk = (t: string, d: Buffer) => { const td = Buffer.concat([Buffer.from(t), d]), l = Buffer.alloc(4), cr = Buffer.alloc(4); l.writeUInt32BE(d.length); cr.writeUInt32BE(crc(td)); return Buffer.concat([l, td, cr]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+    fs.writeFileSync(path.join(out, name), Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+}
+const taken: Buffer[] = [];
+function montage() {
+    if (!taken.length) return;
+    const cols = Math.min(4, taken.length), rows = Math.ceil(taken.length / cols), w = cols * 320, img = Buffer.alloc(w * rows * 200 * 3);
+    taken.forEach((t, k) => {
+        const x0 = (k % cols) * 320, y0 = Math.floor(k / cols) * 200;
+        for (let y = 0; y < 200; y++) t.copy(img, ((y0 + y) * w + x0) * 3, y * 960, (y + 1) * 960);
+    });
+    png('f117-end-montage.png', img, w, rows * 200);
+}
+
+// the mission, then the flight
+loadStart(files);
+await startAutoMission();
+loadVgame(files);
+vgStart();
+let f = 0;
+for (; f < fly; f++) {
+    for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
+    if (!vgStep()) break;
+}
+if (!D.flightOver) endFlight(result);
+while (vgStep()) for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
+vgFinish();
+console.log(`flew ${f} frames; flightEnd ${comm.commData.flightEnd}, cause ${comm.commData.field28}`);
+
+// END: Enter now and then (the debriefing map: Next Event, then Exit Debriefing)
+let frame = 0;
+startHost.frame = async () => {
+    frame++;
+    if (frame % enterEvery === 0) {
+        taken.push(rgb());
+        // on the map, Down moves the pointer to "Exit Debriefing" after a few events
+        if (frame > enterEvery * 8) host.keyQueue.push(0x5000);
+        host.keyQueue.push(0x1c0d);
+    }
+    if (frame >= limit) {
+        montage();
+        throw new Error(`still in END after ${frame} frames`);
+    }
+};
+loadEnd(files);
+const code = await runEnd();
+taken.push(rgb());
+montage();
+console.log(`END exit ${code.toString(16)} after ${frame} frames; missions ${comm.gameData.field36}, rank ${comm.gameData.rank}, score ${comm.gameData.score}, status ${comm.gameData.field4e}`);
