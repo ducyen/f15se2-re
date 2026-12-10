@@ -1,6 +1,6 @@
 /**
  * F-117A: START with its menus, headless:  npx tsx tests/f117-start-menus.ts
- * F117_KEYS="frame:keyword,…" BIOS key words at START frames; F117_SHOTS="frame,…"
+ * F117_KEYS="frame:keyword,…" BIOS key words at START frames; F117_MOUSE="frame:x:y:buttons,…"; F117_SHOTS="frame,…"
  * tiles page 0 at those frames into F117_OUT/f117-start-montage.png.
  * Needs F117_DATA_DIR (web/.env.local).
  */
@@ -19,6 +19,7 @@ const dir = dataDir('F117_DATA_DIR');
 if (!dir) throw new Error('set F117_DATA_DIR');
 const files = await GameFiles.fromFileList(fs.readdirSync(dir).filter(n => fs.statSync(path.join(dir, n)).isFile()).map(n => new File([fs.readFileSync(path.join(dir, n))], n)));
 const keys = (process.env.F117_KEYS ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number));
+const mouse = (process.env.F117_MOUSE ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number));
 const shots = new Set((process.env.F117_SHOTS ?? '').split(',').filter(Boolean).map(Number));
 const out = process.env.F117_OUT ?? '.';
 const limit = Number(process.env.F117_FRAMES ?? 3000);
@@ -53,6 +54,7 @@ function montage() {
 startHost.frame = async () => {
     frame++;
     for (const [f, kw] of keys) if (f === frame) host.keyQueue.push(kw);
+    for (const [f, x, y, b] of mouse) if (f === frame) Object.assign(startHost.mouse, { x, y, buttons: b });
     if (shots.has(frame)) taken.push(rgb());
     if (frame >= limit) {
         montage();
