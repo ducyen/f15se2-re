@@ -862,7 +862,7 @@ class FnEmitter {
     assign(e: Extract<Expr, { k: 'assign' }>): string {
         const lv = this.lvalue(e.l);
         const lt = this.typeOf(e.l);
-        if (lt && lt.k === 'struct' && e.op === '=') return `__c2ts_structassign(${this.ex(e.l)}, ${this.ex(e.r)})`;
+        if (lt && lt.k === 'struct' && e.op === '=') return `copyStruct(${this.ex(e.l)}, ${this.ex(e.r)}, ${tySize(lt)})`;
         if (e.op === '=') {
             let rhs = this.ex(e.r);
             // an array stored into a pointer variable of the data segment decays to its near address
@@ -911,7 +911,7 @@ class FnEmitter {
             if (el.k === 'prim') return `new ${{ i8: 'Int8Array', u8: 'Uint8Array', i16: 'Int16Array', u16: 'Uint16Array', i32: 'Int32Array', u32: 'Uint32Array' }[el.p]}(${t.n})`;
             return `__c2ts_localarray(${t.n})`;
         }
-        if (t.k === 'struct') return `__c2ts_localstruct('${t.name}')`;
+        if (t.k === 'struct') return usedStructs.add(t.name), `localStruct(${t.name}, ${tySize(t)})`;
         return '0';
     }
     tsType(t: Ty): string {
@@ -1267,7 +1267,7 @@ function main() {
         L.push('/* eslint-disable */');
         L.push(`import { D, ADDR, mem, at${[...usedStructs].sort().map(n => ', ' + n).join('')} } from '${DATA_MOD}';`);
         L.push(`import { comm } from '${COMM_MOD}';`);
-        L.push(`import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';`);
+        L.push(`import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, copyStruct, localStruct, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '${process.env.C2TS_LIB ?? '../c'}/cstd';`);
         const byFile = new Map<string, string[]>();
         for (const n of imports) {
             const f = fns.get(n)!.file;

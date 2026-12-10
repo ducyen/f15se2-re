@@ -345,6 +345,25 @@ export class Parser {
         const fields: Field[] = [];
         let off = 0;
         while (!this.is('}')) {
+            // function pointer field: R (far *name)(params);  (16 or 32 bits)
+            {
+                let j = 0;
+                while (this.peek(j) && !this.is('(', j) && !this.is(';', j)) j++;
+                if (this.is('(', j) && (this.is('*', j + 1) || this.is('*', j + 2))) {
+                    const far = this.is('far', j + 1) || this.is('FAR', j + 1);
+                    this.i += j + 1;
+                    while (!this.is(')')) this.next();
+                    const fname = this.toks[this.i - 1].v;
+                    this.next();
+                    this.eat('(');
+                    for (let d = 1; d > 0;) { const v = this.next().v; if (v === '(') d++; if (v === ')') d--; }
+                    this.eat(';');
+                    const type: CType = { k: 'prim', p: far ? 'u32' : 'u16' };
+                    fields.push({ name: fname, type, off: isUnion ? 0 : off });
+                    if (!isUnion) off += sizeOf(type);
+                    continue;
+                }
+            }
             const b = this.baseType();
             if (!b) throw new Error(`struct ${name}: field type expected near ${this.context()}`);
             for (;;) {
@@ -545,7 +564,7 @@ function align(t: CType): number {
 }
 
 /** Struct classes, the DataSegment class (one accessor per global at g.off), ADDR and ENUMS. */
-export function emitAccessors(L: string[], globals: Global[], dsInit = 'export const D = new DataSegment(mem, 0);') {
+export function emitAccessors(L: string[], globals: Global[], dsInit = 'export const D = new DataSegment(mem, 0);', skipStructs: RegExp | null = /^Terrain/) {
     const used = new Set<string>();
     const collect = (t: CType) => {
         if (t.k === 'struct' && !used.has(t.name)) {
@@ -555,8 +574,8 @@ export function emitAccessors(L: string[], globals: Global[], dsInit = 'export c
         else if (t.k === 'union') t.fields.forEach(f => collect(f.type));
     };
     for (const g of globals) collect(g.type);
-    // struct classes for every struct (also those only used by code)
-    for (const s of structs.values()) if (s.name && !s.name.startsWith('Terrain')) collect({ k: 'struct', name: s.name });
+    // struct classes for every struct (also those only used by code; F-15 leaves out its Terrain ones)
+    for (const s of structs.values()) if (s.name && !(skipStructs && skipStructs.test(s.name))) collect({ k: 'struct', name: s.name });
 
     const tsPrimGet = (p: Prim, o: string) => ({ i8: `this.dv.getInt8(${o})`, u8: `this.dv.getUint8(${o})`, i16: `this.dv.getInt16(${o}, true)`, u16: `this.dv.getUint16(${o}, true)`, i32: `this.dv.getInt32(${o}, true)`, u32: `this.dv.getUint32(${o}, true)` })[p];
     const tsPrimSet = (p: Prim, o: string) => ({ i8: `this.dv.setInt8(${o}, v)`, u8: `this.dv.setUint8(${o}, v)`, i16: `this.dv.setInt16(${o}, v, true)`, u16: `this.dv.setUint16(${o}, v, true)`, i32: `this.dv.setInt32(${o}, v, true)`, u32: `this.dv.setUint32(${o}, v, true)` })[p];
@@ -581,7 +600,9 @@ export function emitAccessors(L: string[], globals: Global[], dsInit = 'export c
             out.push(`${indent}get ${name}(): ${ta} { return ${cacheHost}.view('${name}', ${ta}, ${base}, ${fp.n}); }`);
         } else if (t.k === 'arr' && t.of.k === 'struct') {
             const sz = sizeOf(t.of);
-            out.push(`${indent}get ${name}(): StructArray<${t.of.name}> { return ${cacheHost}.structs('${name}', ${t.of.name}, ${base}, ${t.n}, ${sz}); }`);
+            // `items[1]` closing a struct is C's variable-length idiom: allow indexing past it
+            const n = t.n === 1 ? 64 : t.n;
+            out.push(`${indent}get ${name}(): StructArray<${t.of.name}> { return ${cacheHost}.structs('${name}', ${t.of.name}, ${base}, ${n}, ${sz}); }`);
         } else if (t.k === 'arr' && t.of.k === 'arr' && t.of.of.k === 'struct') {
             throw new Error('nested struct arrays unsupported');
         } else if (t.k === 'struct') {

@@ -1,0 +1,63 @@
+/**
+ * Running START (the menus, the briefing and the mission generator) from the
+ * player's START.EXE: its data segment is loaded as VGAME's is (../vgboot.ts),
+ * and the mission it generates goes into the COMM block VGAME reads.
+ */
+import type { GameFiles } from '../../data/gameFiles';
+import { exeEntry, exeImage } from '../../data/lzexe';
+import { host } from '../../egame/host';
+import { activateProgram, clearLowMemory, conv } from '../farmem';
+import { findDgroup } from '../vgboot';
+import { comm } from './comm';
+import { D, mem, loadDataSegment } from './stdata.generated';
+import { buildTargetList } from './stbrief';
+import { missionGenerate, exportWorldToComm } from './stgen';
+import { initPilot, initProgram, initWeapons } from './stmain';
+import { copyStruct } from '../../c/cstd';
+import { drv_6b11 } from './stext';
+
+/** Load START.EXE's data segment and make START the running program (a fresh COMM block). */
+export function loadStart(files: GameFiles): void {
+    host.files = files;
+    const b = files.get('START.EXE');
+    const img = exeImage(b);
+    const dg = findDgroup(img, exeEntry(b));
+    clearLowMemory();
+    activateProgram(mem, dg);
+    loadDataSegment(img, dg);
+}
+
+/**
+ * START without its menus, as f117-re's DEBUG_AUTOSTART build: the roster's
+ * current pilot flies its theater and conflict at the Green level with no
+ * crashes, the suggested weapons are kept, and the mission goes to COMM.
+ * Returns START's exit code (0xc, or 0xd when the mission starts on a carrier).
+ */
+export function startAutoMission(): number {
+    // what F117.COM leaves for START: the roster's current pilot (as on a return from a
+    // mission, 0:4F2) and field22 set (left 0, START forces the training theater)
+    conv[0x4f2] = 1;
+    comm.commData.field22 = 1;
+    initProgram();
+    initPilot();
+    initWeapons();
+    // mainMenu (DEBUG_AUTOSTART)
+    copyStruct(comm.gameData, D.pilots[D.curPilot], 0x50);
+    comm.gameData.field3e = 0; // opponents: Green
+    comm.gameData.field40 = 0; // landings: no crashes
+    missionGenerate();
+    D.flag_d2a2 = 1;
+    buildTargetList();
+    for (let id = 0; id < 4; id++) {
+        if (((2 - comm.gameData.field42) * 2 & 0xffff) <= id) comm.commData.weaponType[id] = 0x13;
+    }
+    D.drvArea67e0.set(D.bytes11be.subarray(0, 3));
+    drv_6b11();
+    // main, after mainMenu
+    exportWorldToComm();
+    comm.commData.field26 = 3;
+    comm.commData.field28 = 0;
+    comm.commData.field2c = 0;
+    comm.commData.field30 = (comm.gameData.field3c & 0xffff) > 1 ? 1 : 0;
+    return D.worldObjects[D.targets[0].baseIdx].targetFlags & 0x200 ? 0xd : 0xc;
+}

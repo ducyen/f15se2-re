@@ -731,17 +731,17 @@ export class DataSegment extends Struct {
     get regnStr(): number { return this.dv.getUint16(142, true); }
     set regnStr(v: number) { this.dv.setUint16(142, v, true); }
     /** regionNames @0x90 */
-    get regionNames(): Uint16Array { return this.view('regionNames', Uint16Array, 144, 9); }
+    get regionNames(): Uint16Array { return this.view('regionNames', Uint16Array, 144, 32696); }
     /** weaponIconPos @0xa2 */
-    get weaponIconPos(): StructArray<Point16> { return this.structs('weaponIconPos', Point16, 162, 19, 4); }
+    get weaponIconPos(): StructArray<Point16> { return this.structs('weaponIconPos', Point16, 162, 2048, 4); }
     /** regionColor @0xee */
-    get regionColor(): Uint8Array { return this.view('regionColor', Uint8Array, 238, 9); }
+    get regionColor(): Uint8Array { return this.view('regionColor', Uint8Array, 238, 65298); }
     /** strSpeechFile @0xf7 */
-    get strSpeechFile(): Int8Array { return this.view('strSpeechFile', Int8Array, 247, 11); }
+    get strSpeechFile(): Int8Array { return this.view('strSpeechFile', Int8Array, 247, 65289); }
     /** strPitPic @0x102 */
-    get strPitPic(): Int8Array { return this.view('strPitPic', Int8Array, 258, 11); }
+    get strPitPic(): Int8Array { return this.view('strPitPic', Int8Array, 258, 65278); }
     /** strOrdnancePic @0x10d */
-    get strOrdnancePic(): Int8Array { return this.view('strOrdnancePic', Int8Array, 269, 13); }
+    get strOrdnancePic(): Int8Array { return this.view('strOrdnancePic', Int8Array, 269, 65267); }
     /** viewParams @0x344 */
     get viewParams(): number { return this.dv.getUint16(836, true); }
     set viewParams(v: number) { this.dv.setUint16(836, v, true); }
@@ -761,7 +761,7 @@ export class DataSegment extends Struct {
     /** neighborGridY @0x4de */
     get neighborGridY(): Int16Array { return this.view('neighborGridY', Int16Array, 1246, 9); }
     /** neighborLut @0x4f4 */
-    get neighborLut(): Int16Array { return this.view('neighborLut', Int16Array, 1268, 3); }
+    get neighborLut(): Int16Array { return this.view('neighborLut', Int16Array, 1268, 32134); }
     /** lodObjectCount @0x4fa */
     get lodObjectCount(): Int16Array { return this.view('lodObjectCount', Int16Array, 1274, 5); }
     /** objColorBase @0x504 */
@@ -770,7 +770,7 @@ export class DataSegment extends Struct {
     /** lodGridDim @0x506 */
     get lodGridDim(): Int16Array { return this.view('lodGridDim', Int16Array, 1286, 5); }
     /** shapeOffs @0x510 */
-    get shapeOffs(): Uint16Array { return this.view('shapeOffs', Uint16Array, 1296, 128); }
+    get shapeOffs(): Uint16Array { return this.view('shapeOffs', Uint16Array, 1296, 32120); }
     /** shapeCount @0x610 */
     get shapeCount(): number { return this.dv.getUint16(1552, true); }
     set shapeCount(v: number) { this.dv.setUint16(1552, v, true); }
@@ -785,43 +785,43 @@ export class DataSegment extends Struct {
     get sign3dg(): number { return this.dv.getInt16(1886, true); }
     set sign3dg(v: number) { this.dv.setInt16(1886, v, true); }
     /** stfltColor @0x760 */
-    get stfltColor(): Uint8Array { return this.view('stfltColor', Uint8Array, 1888, 128); }
+    get stfltColor(): Uint8Array { return this.view('stfltColor', Uint8Array, 1888, 63648); }
     /** shapeColorB @0x7e0 */
-    get shapeColorB(): Uint8Array { return this.view('shapeColorB', Uint8Array, 2016, 128); }
+    get shapeColorB(): Uint8Array { return this.view('shapeColorB', Uint8Array, 2016, 63520); }
     /** photoColor @0x860 */
-    get photoColor(): Uint8Array { return this.view('photoColor', Uint8Array, 2144, 256); }
+    get photoColor(): Uint8Array { return this.view('photoColor', Uint8Array, 2144, 63392); }
     /** shapeColorA @0x960 */
-    get shapeColorA(): Uint8Array { return this.view('shapeColorA', Uint8Array, 2400, 128); }
+    get shapeColorA(): Uint8Array { return this.view('shapeColorA', Uint8Array, 2400, 63136); }
     /** stfltColorA @0x9e0 */
-    get stfltColorA(): Uint8Array { return this.view('stfltColorA', Uint8Array, 2528, 128); }
+    get stfltColorA(): Uint8Array { return this.view('stfltColorA', Uint8Array, 2528, 63008); }
     /** shapeFlagTables @0xa60 */
     get shapeFlagTables(): Uint16Array { return this.view('shapeFlagTables', Uint16Array, 2656, 2); }
     /** shapeFlags @0xa62 */
     get shapeFlags(): number { return this.dv.getUint16(2658, true); }
     set shapeFlags(v: number) { this.dv.setUint16(2658, v, true); }
     /** theaterGrids @0xa68 */
-    get theaterGrids(): Uint8Array { return this.view('theaterGrids', Uint8Array, 2664, 576); }
+    get theaterGrids(): Uint8Array { return this.view('theaterGrids', Uint8Array, 2664, 62872); }
     /** word_0ca8 @0xca8 */
     get word_0ca8(): number { return this.dv.getInt16(3240, true); }
     set word_0ca8(v: number) { this.dv.setInt16(3240, v, true); }
     /** strExt3dx @0xcac */
-    get strExt3dx(): Int8Array { return this.view('strExt3dx', Int8Array, 3244, 5); }
+    get strExt3dx(): Int8Array { return this.view('strExt3dx', Int8Array, 3244, 62292); }
     /** strLoadError3dx @0xcb1 */
-    get strLoadError3dx(): Int8Array { return this.view('strLoadError3dx', Int8Array, 3249, 20); }
+    get strLoadError3dx(): Int8Array { return this.view('strLoadError3dx', Int8Array, 3249, 62287); }
     /** strPhoto3dx @0xcc5 */
-    get strPhoto3dx(): Int8Array { return this.view('strPhoto3dx', Int8Array, 3269, 10); }
+    get strPhoto3dx(): Int8Array { return this.view('strPhoto3dx', Int8Array, 3269, 62267); }
     /** strLoadErrorPhoto @0xccf */
-    get strLoadErrorPhoto(): Int8Array { return this.view('strLoadErrorPhoto', Int8Array, 3279, 24); }
+    get strLoadErrorPhoto(): Int8Array { return this.view('strLoadErrorPhoto', Int8Array, 3279, 62257); }
     /** strExt3dt @0xce7 */
-    get strExt3dt(): Int8Array { return this.view('strExt3dt', Int8Array, 3303, 5); }
+    get strExt3dt(): Int8Array { return this.view('strExt3dt', Int8Array, 3303, 62233); }
     /** strRb1 @0xcec */
-    get strRb1(): Int8Array { return this.view('strRb1', Int8Array, 3308, 3); }
+    get strRb1(): Int8Array { return this.view('strRb1', Int8Array, 3308, 62228); }
     /** strExt3dg @0xcef */
-    get strExt3dg(): Int8Array { return this.view('strExt3dg', Int8Array, 3311, 5); }
+    get strExt3dg(): Int8Array { return this.view('strExt3dg', Int8Array, 3311, 62225); }
     /** strRb2 @0xcf4 */
-    get strRb2(): Int8Array { return this.view('strRb2', Int8Array, 3316, 8); }
+    get strRb2(): Int8Array { return this.view('strRb2', Int8Array, 3316, 62220); }
     /** mapTileLodTable @0xcfc */
-    get mapTileLodTable(): Int16Array { return this.view('mapTileLodTable', Int16Array, 3324, 16); }
+    get mapTileLodTable(): Int16Array { return this.view('mapTileLodTable', Int16Array, 3324, 31106); }
     /** adiCtx @0xd1c */
     get adiCtx(): number { return this.dv.getUint16(3356, true); }
     set adiCtx(v: number) { this.dv.setUint16(3356, v, true); }
@@ -837,16 +837,16 @@ export class DataSegment extends Struct {
     get horizonColor(): number { return this.dv.getUint8(3399); }
     set horizonColor(v: number) { this.dv.setUint8(3399, v); }
     /** palWork @0x104a */
-    get palWork(): Uint8Array { return this.view('palWork', Uint8Array, 4170, 408); }
+    get palWork(): Uint8Array { return this.view('palWork', Uint8Array, 4170, 61366); }
     /** byte_11e2 @0x11e2 */
     get byte_11e2(): number { return this.dv.getUint8(4578); }
     set byte_11e2(v: number) { this.dv.setUint8(4578, v); }
     /** palDay @0x164a */
-    get palDay(): Uint8Array { return this.view('palDay', Uint8Array, 5706, 1536); }
+    get palDay(): Uint8Array { return this.view('palDay', Uint8Array, 5706, 59830); }
     /** palNight @0x1c4a */
-    get palNight(): Uint8Array { return this.view('palNight', Uint8Array, 7242, 1082); }
+    get palNight(): Uint8Array { return this.view('palNight', Uint8Array, 7242, 58294); }
     /** angleLut @0x2084 */
-    get angleLut(): Int16Array { return this.view('angleLut', Int16Array, 8324, 263); }
+    get angleLut(): Int16Array { return this.view('angleLut', Int16Array, 8324, 28606); }
     /** clipMaxX @0x2293 */
     get clipMaxX(): number { return this.dv.getInt16(8851, true); }
     set clipMaxX(v: number) { this.dv.setInt16(8851, v, true); }
@@ -882,13 +882,13 @@ export class DataSegment extends Struct {
     /** joyAxes @0x2cd2 */
     get joyAxes(): Uint8Array { return this.view('joyAxes', Uint8Array, 11474, 2); }
     /** strAdvPic @0x2d08 */
-    get strAdvPic(): Int8Array { return this.view('strAdvPic', Int8Array, 11528, 8); }
+    get strAdvPic(): Int8Array { return this.view('strAdvPic', Int8Array, 11528, 54008); }
     /** strDecPoint @0x2d10 */
-    get strDecPoint(): Int8Array { return this.view('strDecPoint', Int8Array, 11536, 2); }
+    get strDecPoint(): Int8Array { return this.view('strDecPoint', Int8Array, 11536, 54000); }
     /** strGSuffix @0x2d12 */
-    get strGSuffix(): Int8Array { return this.view('strGSuffix', Int8Array, 11538, 2); }
+    get strGSuffix(): Int8Array { return this.view('strGSuffix', Int8Array, 11538, 53998); }
     /** gTable @0x2d14 */
-    get gTable(): Uint8Array { return this.view('gTable', Uint8Array, 11540, 128); }
+    get gTable(): Uint8Array { return this.view('gTable', Uint8Array, 11540, 53996); }
     /** orientMatrix @0x2d94 */
     get orientMatrix(): Int16Array { return this.view('orientMatrix', Int16Array, 11668, 9); }
     /** rotYaw @0x2da6 */
@@ -936,29 +936,29 @@ export class DataSegment extends Struct {
     get word_2e02(): number { return this.dv.getInt16(11778, true); }
     set word_2e02(v: number) { this.dv.setInt16(11778, v, true); }
     /** str256pit @0x2e04 */
-    get str256pit(): Int8Array { return this.view('str256pit', Int8Array, 11780, 11); }
+    get str256pit(): Int8Array { return this.view('str256pit', Int8Array, 11780, 53756); }
     /** str256left @0x2e0f */
-    get str256left(): Int8Array { return this.view('str256left', Int8Array, 11791, 12); }
+    get str256left(): Int8Array { return this.view('str256left', Int8Array, 11791, 53745); }
     /** str256right @0x2e1b */
-    get str256right(): Int8Array { return this.view('str256right', Int8Array, 11803, 13); }
+    get str256right(): Int8Array { return this.view('str256right', Int8Array, 11803, 53733); }
     /** str256rear @0x2e28 */
-    get str256rear(): Int8Array { return this.view('str256rear', Int8Array, 11816, 12); }
+    get str256rear(): Int8Array { return this.view('str256rear', Int8Array, 11816, 53720); }
     /** viewHeight @0x2e34 */
     get viewHeight(): number { return this.dv.getInt16(11828, true); }
     set viewHeight(v: number) { this.dv.setInt16(11828, v, true); }
     /** viewOutline @0x2e38 */
-    get viewOutline(): Int16Array { return this.view('viewOutline', Int16Array, 11832, 8); }
+    get viewOutline(): Int16Array { return this.view('viewOutline', Int16Array, 11832, 26852); }
     /** lastViewMode @0x2e48 */
     get lastViewMode(): number { return this.dv.getInt16(11848, true); }
     set lastViewMode(v: number) { this.dv.setInt16(11848, v, true); }
     /** paddedNumber @0x2e4a */
-    get paddedNumber(): Int8Array { return this.view('paddedNumber', Int8Array, 11850, 4); }
+    get paddedNumber(): Int8Array { return this.view('paddedNumber', Int8Array, 11850, 53686); }
     /** strCargoDelivered @0x2e4e */
-    get strCargoDelivered(): Int8Array { return this.view('strCargoDelivered', Int8Array, 11854, 16); }
+    get strCargoDelivered(): Int8Array { return this.view('strCargoDelivered', Int8Array, 11854, 53682); }
     /** strSafeLanding @0x2e5e */
-    get strSafeLanding(): Int8Array { return this.view('strSafeLanding', Int8Array, 11870, 14); }
+    get strSafeLanding(): Int8Array { return this.view('strSafeLanding', Int8Array, 11870, 53666); }
     /** worldBlock2E6C @0x2e6c */
-    get worldBlock2E6C(): Uint8Array { return this.view('worldBlock2E6C', Uint8Array, 11884, 16); }
+    get worldBlock2E6C(): Uint8Array { return this.view('worldBlock2E6C', Uint8Array, 11884, 53652); }
     /** targetsDone @0x2e7c */
     get targetsDone(): number { return this.dv.getInt16(11900, true); }
     set targetsDone(v: number) { this.dv.setInt16(11900, v, true); }
@@ -966,11 +966,11 @@ export class DataSegment extends Struct {
     get selectedWaypoint(): number { return this.dv.getInt16(11902, true); }
     set selectedWaypoint(v: number) { this.dv.setInt16(11902, v, true); }
     /** radarTypes @0x2e88 */
-    get radarTypes(): StructArray<RadarType> { return this.structs('radarTypes', RadarType, 11912, 22, 14); }
+    get radarTypes(): StructArray<RadarType> { return this.structs('radarTypes', RadarType, 11912, 2048, 14); }
     /** aircraftTypes @0x2fc2 */
-    get aircraftTypes(): StructArray<AircraftType> { return this.structs('aircraftTypes', AircraftType, 12226, 29, 32); }
+    get aircraftTypes(): StructArray<AircraftType> { return this.structs('aircraftTypes', AircraftType, 12226, 1665, 32); }
     /** missileTypes @0x3362 */
-    get missileTypes(): StructArray<MissileType> { return this.structs('missileTypes', MissileType, 13154, 40, 18); }
+    get missileTypes(): StructArray<MissileType> { return this.structs('missileTypes', MissileType, 13154, 2048, 18); }
     /** word_3632 @0x3632 */
     get word_3632(): number { return this.dv.getInt16(13874, true); }
     set word_3632(v: number) { this.dv.setInt16(13874, v, true); }
@@ -1009,9 +1009,9 @@ export class DataSegment extends Struct {
     get word_3660(): number { return this.dv.getInt16(13920, true); }
     set word_3660(v: number) { this.dv.setInt16(13920, v, true); }
     /** weapons @0x366c */
-    get weapons(): StructArray<WeaponInfo> { return this.structs('weapons', WeaponInfo, 13932, 19, 26); }
+    get weapons(): StructArray<WeaponInfo> { return this.structs('weapons', WeaponInfo, 13932, 1984, 26); }
     /** damageTable @0x386a */
-    get damageTable(): Int8Array { return this.view('damageTable', Int8Array, 14442, 320); }
+    get damageTable(): Int8Array { return this.view('damageTable', Int8Array, 14442, 51088); }
     /** decoys @0x39aa */
     get decoys(): StructArray<Decoy> { return this.structs('decoys', Decoy, 14762, 4, 12); }
     /** particles @0x39da */
@@ -1071,7 +1071,7 @@ export class DataSegment extends Struct {
     get word_3d7a(): number { return this.dv.getInt16(15738, true); }
     set word_3d7a(v: number) { this.dv.setInt16(15738, v, true); }
     /** word_3d7c @0x3d7c */
-    get word_3d7c(): Int16Array { return this.view('word_3d7c', Int16Array, 15740, 9); }
+    get word_3d7c(): Int16Array { return this.view('word_3d7c', Int16Array, 15740, 24898); }
     /** chaffTimer @0x3d8e */
     get chaffTimer(): number { return this.dv.getInt16(15758, true); }
     set chaffTimer(v: number) { this.dv.setInt16(15758, v, true); }
@@ -1090,73 +1090,73 @@ export class DataSegment extends Struct {
     /** storesField @0x3d9c */
     get storesField(): Int16Array { return this.view('storesField', Int16Array, 15772, 4); }
     /** paddedCount @0x3da4 */
-    get paddedCount(): Int8Array { return this.view('paddedCount', Int8Array, 15780, 3); }
+    get paddedCount(): Int8Array { return this.view('paddedCount', Int8Array, 15780, 49756); }
     /** strStoresExhausted @0x3da7 */
-    get strStoresExhausted(): Int8Array { return this.view('strStoresExhausted', Int8Array, 15783, 17); }
+    get strStoresExhausted(): Int8Array { return this.view('strStoresExhausted', Int8Array, 15783, 49753); }
     /** strFlare @0x3db8 */
-    get strFlare(): Int8Array { return this.view('strFlare', Int8Array, 15800, 6); }
+    get strFlare(): Int8Array { return this.view('strFlare', Int8Array, 15800, 49736); }
     /** strChaff @0x3dbe */
-    get strChaff(): Int8Array { return this.view('strChaff', Int8Array, 15806, 6); }
+    get strChaff(): Int8Array { return this.view('strChaff', Int8Array, 15806, 49730); }
     /** strDecoy @0x3dc4 */
-    get strDecoy(): Int8Array { return this.view('strDecoy', Int8Array, 15812, 6); }
+    get strDecoy(): Int8Array { return this.view('strDecoy', Int8Array, 15812, 49724); }
     /** strReleased @0x3dca */
-    get strReleased(): Int8Array { return this.view('strReleased', Int8Array, 15818, 10); }
+    get strReleased(): Int8Array { return this.view('strReleased', Int8Array, 15818, 49718); }
     /** strAt @0x3dd4 */
-    get strAt(): Int8Array { return this.view('strAt', Int8Array, 15828, 6); }
+    get strAt(): Int8Array { return this.view('strAt', Int8Array, 15828, 49708); }
     /** strDetected @0x3dda */
-    get strDetected(): Int8Array { return this.view('strDetected', Int8Array, 15834, 10); }
+    get strDetected(): Int8Array { return this.view('strDetected', Int8Array, 15834, 49702); }
     /** strRadarId @0x3de4 */
-    get strRadarId(): Int8Array { return this.view('strRadarId', Int8Array, 15844, 12); }
+    get strRadarId(): Int8Array { return this.view('strRadarId', Int8Array, 15844, 49692); }
     /** strFiring @0x3df0 */
-    get strFiring(): Int8Array { return this.view('strFiring', Int8Array, 15856, 9); }
+    get strFiring(): Int8Array { return this.view('strFiring', Int8Array, 15856, 49680); }
     /** strFired @0x3df9 */
-    get strFired(): Int8Array { return this.view('strFired', Int8Array, 15865, 7); }
+    get strFired(): Int8Array { return this.view('strFired', Int8Array, 15865, 49671); }
     /** strDashSep @0x3e00 */
-    get strDashSep(): Int8Array { return this.view('strDashSep', Int8Array, 15872, 4); }
+    get strDashSep(): Int8Array { return this.view('strDashSep', Int8Array, 15872, 49664); }
     /** strLanding @0x3e04 */
-    get strLanding(): Int8Array { return this.view('strLanding', Int8Array, 15876, 9); }
+    get strLanding(): Int8Array { return this.view('strLanding', Int8Array, 15876, 49660); }
     /** strOnFinal @0x3e0d */
-    get strOnFinal(): Int8Array { return this.view('strOnFinal', Int8Array, 15885, 10); }
+    get strOnFinal(): Int8Array { return this.view('strOnFinal', Int8Array, 15885, 49651); }
     /** strVisualId @0x3e17 */
-    get strVisualId(): Int8Array { return this.view('strVisualId', Int8Array, 15895, 13); }
+    get strVisualId(): Int8Array { return this.view('strVisualId', Int8Array, 15895, 49641); }
     /** strFiredBy @0x3e24 */
-    get strFiredBy(): Int8Array { return this.view('strFiredBy', Int8Array, 15908, 11); }
+    get strFiredBy(): Int8Array { return this.view('strFiredBy', Int8Array, 15908, 49628); }
     /** strDash @0x3e2f */
-    get strDash(): Int8Array { return this.view('strDash', Int8Array, 15919, 4); }
+    get strDash(): Int8Array { return this.view('strDash', Int8Array, 15919, 49617); }
     /** strTakingOff @0x3e33 */
-    get strTakingOff(): Int8Array { return this.view('strTakingOff', Int8Array, 15923, 13); }
+    get strTakingOff(): Int8Array { return this.view('strTakingOff', Int8Array, 15923, 49613); }
     /** strMisses @0x3e40 */
-    get strMisses(): Int8Array { return this.view('strMisses', Int8Array, 15936, 9); }
+    get strMisses(): Int8Array { return this.view('strMisses', Int8Array, 15936, 49600); }
     /** strDestroyedBy @0x3e49 */
-    get strDestroyedBy(): Int8Array { return this.view('strDestroyedBy', Int8Array, 15945, 15); }
+    get strDestroyedBy(): Int8Array { return this.view('strDestroyedBy', Int8Array, 15945, 49591); }
     /** strBlastDamage @0x3e58 */
-    get strBlastDamage(): Int8Array { return this.view('strBlastDamage', Int8Array, 15960, 13); }
+    get strBlastDamage(): Int8Array { return this.view('strBlastDamage', Int8Array, 15960, 49576); }
     /** strEquipmentDelivered @0x3e65 */
-    get strEquipmentDelivered(): Int8Array { return this.view('strEquipmentDelivered', Int8Array, 15973, 20); }
+    get strEquipmentDelivered(): Int8Array { return this.view('strEquipmentDelivered', Int8Array, 15973, 49563); }
     /** strBadDrop @0x3e79 */
-    get strBadDrop(): Int8Array { return this.view('strBadDrop', Int8Array, 15993, 9); }
+    get strBadDrop(): Int8Array { return this.view('strBadDrop', Int8Array, 15993, 49543); }
     /** strGroundImpact @0x3e82 */
-    get strGroundImpact(): Int8Array { return this.view('strGroundImpact', Int8Array, 16002, 15); }
+    get strGroundImpact(): Int8Array { return this.view('strGroundImpact', Int8Array, 16002, 49534); }
     /** strHitBy @0x3e91 */
-    get strHitBy(): Int8Array { return this.view('strHitBy', Int8Array, 16017, 8); }
+    get strHitBy(): Int8Array { return this.view('strHitBy', Int8Array, 16017, 49519); }
     /** strIneffective @0x3e99 */
-    get strIneffective(): Int8Array { return this.view('strIneffective', Int8Array, 16025, 12); }
+    get strIneffective(): Int8Array { return this.view('strIneffective', Int8Array, 16025, 49511); }
     /** strHitBy2 @0x3ea5 */
-    get strHitBy2(): Int8Array { return this.view('strHitBy2', Int8Array, 16037, 9); }
+    get strHitBy2(): Int8Array { return this.view('strHitBy2', Int8Array, 16037, 49499); }
     /** strSecondTarget @0x3eae */
-    get strSecondTarget(): Int8Array { return this.view('strSecondTarget', Int8Array, 16046, 15); }
+    get strSecondTarget(): Int8Array { return this.view('strSecondTarget', Int8Array, 16046, 49490); }
     /** strPrimaryTarget @0x3ebd */
-    get strPrimaryTarget(): Int8Array { return this.view('strPrimaryTarget', Int8Array, 16061, 15); }
+    get strPrimaryTarget(): Int8Array { return this.view('strPrimaryTarget', Int8Array, 16061, 49475); }
     /** strBayClosed @0x3ecc */
-    get strBayClosed(): Int8Array { return this.view('strBayClosed', Int8Array, 16076, 11); }
+    get strBayClosed(): Int8Array { return this.view('strBayClosed', Int8Array, 16076, 49460); }
     /** strNoAltitude @0x3ed7 */
-    get strNoAltitude(): Int8Array { return this.view('strNoAltitude', Int8Array, 16087, 22); }
+    get strNoAltitude(): Int8Array { return this.view('strNoAltitude', Int8Array, 16087, 49449); }
     /** strFuelTransfer @0x3eed */
-    get strFuelTransfer(): Int8Array { return this.view('strFuelTransfer', Int8Array, 16109, 14); }
+    get strFuelTransfer(): Int8Array { return this.view('strFuelTransfer', Int8Array, 16109, 49427); }
     /** strWeaponFired @0x3efb */
-    get strWeaponFired(): Int8Array { return this.view('strWeaponFired', Int8Array, 16123, 7); }
+    get strWeaponFired(): Int8Array { return this.view('strWeaponFired', Int8Array, 16123, 49413); }
     /** indicators @0x3f02 */
-    get indicators(): StructArray<Indicator> { return this.structs('indicators', Indicator, 16130, 37, 6); }
+    get indicators(): StructArray<Indicator> { return this.structs('indicators', Indicator, 16130, 2048, 6); }
     /** mfdPage1 @0x3fe2 */
     get mfdPage1(): number { return this.dv.getUint16(16354, true); }
     set mfdPage1(v: number) { this.dv.setUint16(16354, v, true); }
@@ -1177,7 +1177,7 @@ export class DataSegment extends Struct {
     /** spriteBlit @0x4062 */
     get spriteBlit(): Blit { return this.struct('spriteBlit', Blit, 16482); }
     /** rightMfdButtons @0x4068 */
-    get rightMfdButtons(): Int16Array { return this.view('rightMfdButtons', Int16Array, 16488, 12); }
+    get rightMfdButtons(): Int16Array { return this.view('rightMfdButtons', Int16Array, 16488, 24524); }
     /** mapZoom @0x4080 */
     get mapZoom(): number { return this.dv.getInt16(16512, true); }
     set mapZoom(v: number) { this.dv.setInt16(16512, v, true); }
@@ -1194,7 +1194,7 @@ export class DataSegment extends Struct {
     get adiPage(): number { return this.dv.getInt8(16520); }
     set adiPage(v: number) { this.dv.setInt8(16520, v); }
     /** leftMfdButtons @0x408a */
-    get leftMfdButtons(): Int16Array { return this.view('leftMfdButtons', Int16Array, 16522, 9); }
+    get leftMfdButtons(): Int16Array { return this.view('leftMfdButtons', Int16Array, 16522, 24507); }
     /** word_409c @0x409c */
     get word_409c(): number { return this.dv.getInt16(16540, true); }
     set word_409c(v: number) { this.dv.setInt16(16540, v, true); }
@@ -1202,89 +1202,89 @@ export class DataSegment extends Struct {
     get messageTimer(): number { return this.dv.getInt16(16542, true); }
     set messageTimer(v: number) { this.dv.setInt16(16542, v, true); }
     /** strEmpty2 @0x40a0 */
-    get strEmpty2(): Int8Array { return this.view('strEmpty2', Int8Array, 16544, 1); }
+    get strEmpty2(): Int8Array { return this.view('strEmpty2', Int8Array, 16544, 48992); }
     /** strSpace @0x40a1 */
-    get strSpace(): Int8Array { return this.view('strSpace', Int8Array, 16545, 2); }
+    get strSpace(): Int8Array { return this.view('strSpace', Int8Array, 16545, 48991); }
     /** strGun @0x40a3 */
-    get strGun(): Int8Array { return this.view('strGun', Int8Array, 16547, 5); }
+    get strGun(): Int8Array { return this.view('strGun', Int8Array, 16547, 48989); }
     /** strAccel @0x40a8 */
-    get strAccel(): Int8Array { return this.view('strAccel', Int8Array, 16552, 6); }
+    get strAccel(): Int8Array { return this.view('strAccel', Int8Array, 16552, 48984); }
     /** strTraining @0x40ae */
-    get strTraining(): Int8Array { return this.view('strTraining', Int8Array, 16558, 9); }
+    get strTraining(): Int8Array { return this.view('strTraining', Int8Array, 16558, 48978); }
     /** strWaypoint2 @0x40b7 */
-    get strWaypoint2(): Int8Array { return this.view('strWaypoint2', Int8Array, 16567, 10); }
+    get strWaypoint2(): Int8Array { return this.view('strWaypoint2', Int8Array, 16567, 48969); }
     /** strReached @0x40c1 */
-    get strReached(): Int8Array { return this.view('strReached', Int8Array, 16577, 9); }
+    get strReached(): Int8Array { return this.view('strReached', Int8Array, 16577, 48959); }
     /** strAhead @0x40ca */
-    get strAhead(): Int8Array { return this.view('strAhead', Int8Array, 16586, 8); }
+    get strAhead(): Int8Array { return this.view('strAhead', Int8Array, 16586, 48950); }
     /** strRear @0x40d2 */
-    get strRear(): Int8Array { return this.view('strRear', Int8Array, 16594, 8); }
+    get strRear(): Int8Array { return this.view('strRear', Int8Array, 16594, 48942); }
     /** strRight @0x40da */
-    get strRight(): Int8Array { return this.view('strRight', Int8Array, 16602, 8); }
+    get strRight(): Int8Array { return this.view('strRight', Int8Array, 16602, 48934); }
     /** strLeft @0x40e2 */
-    get strLeft(): Int8Array { return this.view('strLeft', Int8Array, 16610, 8); }
+    get strLeft(): Int8Array { return this.view('strLeft', Int8Array, 16610, 48926); }
     /** strTime @0x40ea */
-    get strTime(): Int8Array { return this.view('strTime', Int8Array, 16618, 5); }
+    get strTime(): Int8Array { return this.view('strTime', Int8Array, 16618, 48918); }
     /** strWaypoint @0x40ef */
-    get strWaypoint(): Int8Array { return this.view('strWaypoint', Int8Array, 16623, 11); }
+    get strWaypoint(): Int8Array { return this.view('strWaypoint', Int8Array, 16623, 48913); }
     /** strWaypointSep @0x40fa */
-    get strWaypointSep(): Int8Array { return this.view('strWaypointSep', Int8Array, 16634, 2); }
+    get strWaypointSep(): Int8Array { return this.view('strWaypointSep', Int8Array, 16634, 48902); }
     /** strKm @0x40fc */
-    get strKm(): Int8Array { return this.view('strKm', Int8Array, 16636, 4); }
+    get strKm(): Int8Array { return this.view('strKm', Int8Array, 16636, 48900); }
     /** strEmpty @0x4100 */
-    get strEmpty(): Int8Array { return this.view('strEmpty', Int8Array, 16640, 1); }
+    get strEmpty(): Int8Array { return this.view('strEmpty', Int8Array, 16640, 48896); }
     /** strMinEta @0x4101 */
-    get strMinEta(): Int8Array { return this.view('strMinEta', Int8Array, 16641, 10); }
+    get strMinEta(): Int8Array { return this.view('strMinEta', Int8Array, 16641, 48895); }
     /** strClockStart @0x410b */
-    get strClockStart(): Int8Array { return this.view('strClockStart', Int8Array, 16651, 1); }
+    get strClockStart(): Int8Array { return this.view('strClockStart', Int8Array, 16651, 48885); }
     /** strClockColon @0x410c */
-    get strClockColon(): Int8Array { return this.view('strClockColon', Int8Array, 16652, 2); }
+    get strClockColon(): Int8Array { return this.view('strClockColon', Int8Array, 16652, 48884); }
     /** strClockStart2 @0x410e */
-    get strClockStart2(): Int8Array { return this.view('strClockStart2', Int8Array, 16654, 1); }
+    get strClockStart2(): Int8Array { return this.view('strClockStart2', Int8Array, 16654, 48882); }
     /** strClockColon2 @0x410f */
-    get strClockColon2(): Int8Array { return this.view('strClockColon2', Int8Array, 16655, 2); }
+    get strClockColon2(): Int8Array { return this.view('strClockColon2', Int8Array, 16655, 48881); }
     /** strClockColon3 @0x4111 */
-    get strClockColon3(): Int8Array { return this.view('strClockColon3', Int8Array, 16657, 2); }
+    get strClockColon3(): Int8Array { return this.view('strClockColon3', Int8Array, 16657, 48879); }
     /** strZero @0x4113 */
-    get strZero(): Int8Array { return this.view('strZero', Int8Array, 16659, 2); }
+    get strZero(): Int8Array { return this.view('strZero', Int8Array, 16659, 48877); }
     /** strStoresCount @0x4115 */
-    get strStoresCount(): Int8Array { return this.view('strStoresCount', Int8Array, 16661, 2); }
+    get strStoresCount(): Int8Array { return this.view('strStoresCount', Int8Array, 16661, 48875); }
     /** strStoresName @0x4117 */
-    get strStoresName(): Int8Array { return this.view('strStoresName', Int8Array, 16663, 1); }
+    get strStoresName(): Int8Array { return this.view('strStoresName', Int8Array, 16663, 48873); }
     /** strSecondary @0x4118 */
-    get strSecondary(): Int8Array { return this.view('strSecondary', Int8Array, 16664, 10); }
+    get strSecondary(): Int8Array { return this.view('strSecondary', Int8Array, 16664, 48872); }
     /** strPrimary @0x4122 */
-    get strPrimary(): Int8Array { return this.view('strPrimary', Int8Array, 16674, 8); }
+    get strPrimary(): Int8Array { return this.view('strPrimary', Int8Array, 16674, 48862); }
     /** strMission @0x412a */
-    get strMission(): Int8Array { return this.view('strMission', Int8Array, 16682, 9); }
+    get strMission(): Int8Array { return this.view('strMission', Int8Array, 16682, 48854); }
     /** strCompleted @0x4133 */
-    get strCompleted(): Int8Array { return this.view('strCompleted', Int8Array, 16691, 10); }
+    get strCompleted(): Int8Array { return this.view('strCompleted', Int8Array, 16691, 48845); }
     /** strPhotograph @0x413d */
-    get strPhotograph(): Int8Array { return this.view('strPhotograph', Int8Array, 16701, 17); }
+    get strPhotograph(): Int8Array { return this.view('strPhotograph', Int8Array, 16701, 48835); }
     /** strLandSupplies @0x414e */
-    get strLandSupplies(): Int8Array { return this.view('strLandSupplies', Int8Array, 16718, 17); }
+    get strLandSupplies(): Int8Array { return this.view('strLandSupplies', Int8Array, 16718, 48818); }
     /** strDropSupplies @0x415f */
-    get strDropSupplies(): Int8Array { return this.view('strDropSupplies', Int8Array, 16735, 19); }
+    get strDropSupplies(): Int8Array { return this.view('strDropSupplies', Int8Array, 16735, 48801); }
     /** strDestroyEnemy @0x4172 */
-    get strDestroyEnemy(): Int8Array { return this.view('strDestroyEnemy', Int8Array, 16754, 14); }
+    get strDestroyEnemy(): Int8Array { return this.view('strDestroyEnemy', Int8Array, 16754, 48782); }
     /** strHitFlyingTo @0x4180 */
-    get strHitFlyingTo(): Int8Array { return this.view('strHitFlyingTo', Int8Array, 16768, 19); }
+    get strHitFlyingTo(): Int8Array { return this.view('strHitFlyingTo', Int8Array, 16768, 48768); }
     /** strHitLeaving @0x4193 */
-    get strHitLeaving(): Int8Array { return this.view('strHitLeaving', Int8Array, 16787, 17); }
+    get strHitLeaving(): Int8Array { return this.view('strHitLeaving', Int8Array, 16787, 48749); }
     /** strPlaneReturning @0x41a4 */
-    get strPlaneReturning(): Int8Array { return this.view('strPlaneReturning', Int8Array, 16804, 19); }
+    get strPlaneReturning(): Int8Array { return this.view('strPlaneReturning', Int8Array, 16804, 48732); }
     /** strDestroyPlane @0x41b7 */
-    get strDestroyPlane(): Int8Array { return this.view('strDestroyPlane', Int8Array, 16823, 19); }
+    get strDestroyPlane(): Int8Array { return this.view('strDestroyPlane', Int8Array, 16823, 48713); }
     /** strAt2 @0x41ca */
-    get strAt2(): Int8Array { return this.view('strAt2', Int8Array, 16842, 5); }
+    get strAt2(): Int8Array { return this.view('strAt2', Int8Array, 16842, 48694); }
     /** strBefore @0x41cf */
-    get strBefore(): Int8Array { return this.view('strBefore', Int8Array, 16847, 8); }
+    get strBefore(): Int8Array { return this.view('strBefore', Int8Array, 16847, 48689); }
     /** strTimeExpired @0x41d7 */
-    get strTimeExpired(): Int8Array { return this.view('strTimeExpired', Int8Array, 16855, 13); }
+    get strTimeExpired(): Int8Array { return this.view('strTimeExpired', Int8Array, 16855, 48681); }
     /** strReturnTo @0x41e4 */
-    get strReturnTo(): Int8Array { return this.view('strReturnTo', Int8Array, 16868, 10); }
+    get strReturnTo(): Int8Array { return this.view('strReturnTo', Int8Array, 16868, 48668); }
     /** strIls @0x41ee */
-    get strIls(): Int8Array { return this.view('strIls', Int8Array, 16878, 4); }
+    get strIls(): Int8Array { return this.view('strIls', Int8Array, 16878, 48658); }
     /** photoCount @0x41f2 */
     get photoCount(): number { return this.dv.getInt16(16882, true); }
     set photoCount(v: number) { this.dv.setInt16(16882, v, true); }
@@ -1292,67 +1292,67 @@ export class DataSegment extends Struct {
     get cameraTimer(): number { return this.dv.getInt16(16884, true); }
     set cameraTimer(v: number) { this.dv.setInt16(16884, v, true); }
     /** strDestroyedByGun @0x41f6 */
-    get strDestroyedByGun(): Int8Array { return this.view('strDestroyedByGun', Int8Array, 16886, 22); }
+    get strDestroyedByGun(): Int8Array { return this.view('strDestroyedByGun', Int8Array, 16886, 48650); }
     /** strHitByGunfire @0x420c */
-    get strHitByGunfire(): Int8Array { return this.view('strHitByGunfire', Int8Array, 16908, 15); }
+    get strHitByGunfire(): Int8Array { return this.view('strHitByGunfire', Int8Array, 16908, 48628); }
     /** strDestroyedByGun2 @0x421b */
-    get strDestroyedByGun2(): Int8Array { return this.view('strDestroyedByGun2', Int8Array, 16923, 22); }
+    get strDestroyedByGun2(): Int8Array { return this.view('strDestroyedByGun2', Int8Array, 16923, 48613); }
     /** strFrame @0x4231 */
-    get strFrame(): Int8Array { return this.view('strFrame', Int8Array, 16945, 7); }
+    get strFrame(): Int8Array { return this.view('strFrame', Int8Array, 16945, 48591); }
     /** strBlank6 @0x4238 */
-    get strBlank6(): Int8Array { return this.view('strBlank6', Int8Array, 16952, 7); }
+    get strBlank6(): Int8Array { return this.view('strBlank6', Int8Array, 16952, 48584); }
     /** strCamera @0x423f */
-    get strCamera(): Int8Array { return this.view('strCamera', Int8Array, 16959, 7); }
+    get strCamera(): Int8Array { return this.view('strCamera', Int8Array, 16959, 48577); }
     /** strTargetPhotographed @0x4246 */
-    get strTargetPhotographed(): Int8Array { return this.view('strTargetPhotographed', Int8Array, 16966, 21); }
+    get strTargetPhotographed(): Int8Array { return this.view('strTargetPhotographed', Int8Array, 16966, 48570); }
     /** strBlank7 @0x425b */
-    get strBlank7(): Int8Array { return this.view('strBlank7', Int8Array, 16987, 8); }
+    get strBlank7(): Int8Array { return this.view('strBlank7', Int8Array, 16987, 48549); }
     /** strMissile @0x4263 */
-    get strMissile(): Int8Array { return this.view('strMissile', Int8Array, 16995, 8); }
+    get strMissile(): Int8Array { return this.view('strMissile', Int8Array, 16995, 48541); }
     /** strAt3 @0x426b */
-    get strAt3(): Int8Array { return this.view('strAt3', Int8Array, 17003, 5); }
+    get strAt3(): Int8Array { return this.view('strAt3', Int8Array, 17003, 48533); }
     /** strEmptyHud @0x4270 */
-    get strEmptyHud(): Int8Array { return this.view('strEmptyHud', Int8Array, 17008, 1); }
+    get strEmptyHud(): Int8Array { return this.view('strEmptyHud', Int8Array, 17008, 48528); }
     /** strPrimaryTargetHud @0x4271 */
-    get strPrimaryTargetHud(): Int8Array { return this.view('strPrimaryTargetHud', Int8Array, 17009, 15); }
+    get strPrimaryTargetHud(): Int8Array { return this.view('strPrimaryTargetHud', Int8Array, 17009, 48527); }
     /** strSecondaryTarget @0x4280 */
-    get strSecondaryTarget(): Int8Array { return this.view('strSecondaryTarget', Int8Array, 17024, 17); }
+    get strSecondaryTarget(): Int8Array { return this.view('strSecondaryTarget', Int8Array, 17024, 48512); }
     /** strNoTarget @0x4291 */
-    get strNoTarget(): Int8Array { return this.view('strNoTarget', Int8Array, 17041, 10); }
+    get strNoTarget(): Int8Array { return this.view('strNoTarget', Int8Array, 17041, 48495); }
     /** strPrimaryTarget2 @0x429b */
-    get strPrimaryTarget2(): Int8Array { return this.view('strPrimaryTarget2', Int8Array, 17051, 15); }
+    get strPrimaryTarget2(): Int8Array { return this.view('strPrimaryTarget2', Int8Array, 17051, 48485); }
     /** strRadioBeacon @0x42aa */
-    get strRadioBeacon(): Int8Array { return this.view('strRadioBeacon', Int8Array, 17066, 13); }
+    get strRadioBeacon(): Int8Array { return this.view('strRadioBeacon', Int8Array, 17066, 48470); }
     /** strBeaconBearing @0x42b7 */
-    get strBeaconBearing(): Int8Array { return this.view('strBeaconBearing', Int8Array, 17079, 22); }
+    get strBeaconBearing(): Int8Array { return this.view('strBeaconBearing', Int8Array, 17079, 48457); }
     /** strDropSuppliesNow @0x42cd */
-    get strDropSuppliesNow(): Int8Array { return this.view('strDropSuppliesNow', Int8Array, 17101, 19); }
+    get strDropSuppliesNow(): Int8Array { return this.view('strDropSuppliesNow', Int8Array, 17101, 48435); }
     /** shakeIdx @0x42e0 */
     get shakeIdx(): number { return this.dv.getInt16(17120, true); }
     set shakeIdx(v: number) { this.dv.setInt16(17120, v, true); }
     /** shakeTable @0x42e2 */
-    get shakeTable(): Int16Array { return this.view('shakeTable', Int16Array, 17122, 8); }
+    get shakeTable(): Int16Array { return this.view('shakeTable', Int16Array, 17122, 24207); }
     /** reticleSizes @0x42f2 */
-    get reticleSizes(): Int16Array { return this.view('reticleSizes', Int16Array, 17138, 12); }
+    get reticleSizes(): Int16Array { return this.view('reticleSizes', Int16Array, 17138, 24199); }
     /** strRange @0x430a */
-    get strRange(): Int8Array { return this.view('strRange', Int8Array, 17162, 7); }
+    get strRange(): Int8Array { return this.view('strRange', Int8Array, 17162, 48374); }
     /** strDot @0x4311 */
-    get strDot(): Int8Array { return this.view('strDot', Int8Array, 17169, 2); }
+    get strDot(): Int8Array { return this.view('strDot', Int8Array, 17169, 48367); }
     /** strKmLower @0x4313 */
-    get strKmLower(): Int8Array { return this.view('strKmLower', Int8Array, 17171, 5); }
+    get strKmLower(): Int8Array { return this.view('strKmLower', Int8Array, 17171, 48365); }
     /** strStflt3dx @0x4318 */
-    get strStflt3dx(): Int8Array { return this.view('strStflt3dx', Int8Array, 17176, 10); }
+    get strStflt3dx(): Int8Array { return this.view('strStflt3dx', Int8Array, 17176, 48360); }
     /** strLoadErrorStflt @0x4322 */
-    get strLoadErrorStflt(): Int8Array { return this.view('strLoadErrorStflt', Int8Array, 17186, 24); }
+    get strLoadErrorStflt(): Int8Array { return this.view('strLoadErrorStflt', Int8Array, 17186, 48350); }
     /** extraScaleShift @0x433a */
     get extraScaleShift(): number { return this.dv.getUint8(17210); }
     set extraScaleShift(v: number) { this.dv.setUint8(17210, v); }
     /** zoomText @0x433c */
-    get zoomText(): Int8Array { return this.view('zoomText', Int8Array, 17212, 4); }
+    get zoomText(): Int8Array { return this.view('zoomText', Int8Array, 17212, 48324); }
     /** zoomRanges @0x4340 */
-    get zoomRanges(): Int16Array { return this.view('zoomRanges', Int16Array, 17216, 8); }
+    get zoomRanges(): Int16Array { return this.view('zoomRanges', Int16Array, 17216, 24160); }
     /** zoomScales @0x4350 */
-    get zoomScales(): Int16Array { return this.view('zoomScales', Int16Array, 17232, 8); }
+    get zoomScales(): Int16Array { return this.view('zoomScales', Int16Array, 17232, 24152); }
     /** word_4360 @0x4360 */
     get word_4360(): number { return this.dv.getInt16(17248, true); }
     set word_4360(v: number) { this.dv.setInt16(17248, v, true); }
@@ -1360,19 +1360,19 @@ export class DataSegment extends Struct {
     get word_4362(): number { return this.dv.getInt16(17250, true); }
     set word_4362(v: number) { this.dv.setInt16(17250, v, true); }
     /** strBRG @0x4364 */
-    get strBRG(): Int8Array { return this.view('strBRG', Int8Array, 17252, 6); }
+    get strBRG(): Int8Array { return this.view('strBRG', Int8Array, 17252, 48284); }
     /** puffOffsets @0x436a */
-    get puffOffsets(): Int16Array { return this.view('puffOffsets', Int16Array, 17258, 8); }
+    get puffOffsets(): Int16Array { return this.view('puffOffsets', Int16Array, 17258, 24139); }
     /** strDetailLevel @0x437a */
-    get strDetailLevel(): Int8Array { return this.view('strDetailLevel', Int8Array, 17274, 14); }
+    get strDetailLevel(): Int8Array { return this.view('strDetailLevel', Int8Array, 17274, 48262); }
     /** strKybdSens @0x4388 */
-    get strKybdSens(): Int8Array { return this.view('strKybdSens', Int8Array, 17288, 17); }
+    get strKybdSens(): Int8Array { return this.view('strKybdSens', Int8Array, 17288, 48248); }
     /** strFrameRate @0x4399 */
-    get strFrameRate(): Int8Array { return this.view('strFrameRate', Int8Array, 17305, 11); }
+    get strFrameRate(): Int8Array { return this.view('strFrameRate', Int8Array, 17305, 48231); }
     /** strSlash @0x43a4 */
-    get strSlash(): Int8Array { return this.view('strSlash', Int8Array, 17316, 2); }
+    get strSlash(): Int8Array { return this.view('strSlash', Int8Array, 17316, 48220); }
     /** strSounds @0x43a6 */
-    get strSounds(): Int8Array { return this.view('strSounds', Int8Array, 17318, 8); }
+    get strSounds(): Int8Array { return this.view('strSounds', Int8Array, 17318, 48218); }
     /** word_43ae @0x43ae */
     get word_43ae(): number { return this.dv.getInt16(17326, true); }
     set word_43ae(v: number) { this.dv.setInt16(17326, v, true); }
@@ -1398,16 +1398,16 @@ export class DataSegment extends Struct {
     get word_43bc(): number { return this.dv.getInt16(17340, true); }
     set word_43bc(v: number) { this.dv.setInt16(17340, v, true); }
     /** word_43be @0x43be */
-    get word_43be(): Int16Array { return this.view('word_43be', Int16Array, 17342, 320); }
+    get word_43be(): Int16Array { return this.view('word_43be', Int16Array, 17342, 24097); }
     /** showGlideLights @0x463e */
     get showGlideLights(): number { return this.dv.getInt16(17982, true); }
     set showGlideLights(v: number) { this.dv.setInt16(17982, v, true); }
     /** digitGlyphX @0x4640 */
-    get digitGlyphX(): Int16Array { return this.view('digitGlyphX', Int16Array, 17984, 10); }
+    get digitGlyphX(): Int16Array { return this.view('digitGlyphX', Int16Array, 17984, 23776); }
     /** digitFields @0x4654 */
-    get digitFields(): StructArray<DigitField> { return this.structs('digitFields', DigitField, 18004, 5, 6); }
+    get digitFields(): StructArray<DigitField> { return this.structs('digitFields', DigitField, 18004, 2048, 6); }
     /** buttonColors @0x4672 */
-    get buttonColors(): Int16Array { return this.view('buttonColors', Int16Array, 18034, 40); }
+    get buttonColors(): Int16Array { return this.view('buttonColors', Int16Array, 18034, 23744); }
     /** glideSlope @0x46c2 */
     get glideSlope(): number { return this.dv.getInt16(18114, true); }
     set glideSlope(v: number) { this.dv.setInt16(18114, v, true); }
@@ -1415,9 +1415,9 @@ export class DataSegment extends Struct {
     get prevGlideSlope(): number { return this.dv.getInt16(18116, true); }
     set prevGlideSlope(v: number) { this.dv.setInt16(18116, v, true); }
     /** glideLights @0x46c6 */
-    get glideLights(): StructArray<GlideLight> { return this.structs('glideLights', GlideLight, 18118, 3, 6); }
+    get glideLights(): StructArray<GlideLight> { return this.structs('glideLights', GlideLight, 18118, 2048, 6); }
     /** panelButtons @0x46d8 */
-    get panelButtons(): StructArray<PanelButton> { return this.structs('panelButtons', PanelButton, 18136, 25, 12); }
+    get panelButtons(): StructArray<PanelButton> { return this.structs('panelButtons', PanelButton, 18136, 2048, 12); }
     /** word_480e @0x480e */
     get word_480e(): number { return this.dv.getInt16(18446, true); }
     set word_480e(v: number) { this.dv.setInt16(18446, v, true); }
@@ -1428,7 +1428,7 @@ export class DataSegment extends Struct {
     get objShade(): number { return this.dv.getUint8(18580); }
     set objShade(v: number) { this.dv.setUint8(18580, v); }
     /** lodDist @0x48a6 */
-    get lodDist(): Int16Array { return this.view('lodDist', Int16Array, 18598, 88); }
+    get lodDist(): Int16Array { return this.view('lodDist', Int16Array, 18598, 23469); }
     /** objShape @0x4956 */
     get objShape(): number { return this.dv.getInt16(18774, true); }
     set objShape(v: number) { this.dv.setInt16(18774, v, true); }
@@ -1478,7 +1478,7 @@ export class DataSegment extends Struct {
     get sphereRoll(): number { return this.dv.getInt16(18828, true); }
     set sphereRoll(v: number) { this.dv.setInt16(18828, v, true); }
     /** camMatrix @0x498e */
-    get camMatrix(): Int16Array { return this.view('camMatrix', Int16Array, 18830, 2); }
+    get camMatrix(): Int16Array { return this.view('camMatrix', Int16Array, 18830, 23353); }
     /** word_4992 @0x4992 */
     get word_4992(): number { return this.dv.getInt16(18834, true); }
     set word_4992(v: number) { this.dv.setInt16(18834, v, true); }
@@ -1489,7 +1489,7 @@ export class DataSegment extends Struct {
     get word_499e(): number { return this.dv.getInt16(18846, true); }
     set word_499e(v: number) { this.dv.setInt16(18846, v, true); }
     /** objMatrix @0x49a0 */
-    get objMatrix(): Int16Array { return this.view('objMatrix', Int16Array, 18848, 18); }
+    get objMatrix(): Int16Array { return this.view('objMatrix', Int16Array, 18848, 23344); }
     /** drawCount @0x49c4 */
     get drawCount(): number { return this.dv.getInt16(18884, true); }
     set drawCount(v: number) { this.dv.setInt16(18884, v, true); }
@@ -1503,16 +1503,16 @@ export class DataSegment extends Struct {
     get blipY(): number { return this.dv.getInt16(18920, true); }
     set blipY(v: number) { this.dv.setInt16(18920, v, true); }
     /** drawEntries @0x49f0 */
-    get drawEntries(): StructArray<DrawEntry> { return this.structs('drawEntries', DrawEntry, 18928, 50, 22); }
+    get drawEntries(): StructArray<DrawEntry> { return this.structs('drawEntries', DrawEntry, 18928, 2048, 22); }
     /** sortedDraw @0x4e3c */
-    get sortedDraw(): Uint16Array { return this.view('sortedDraw', Uint16Array, 20028, 50); }
+    get sortedDraw(): Uint16Array { return this.view('sortedDraw', Uint16Array, 20028, 22754); }
     /** word_4ea0 @0x4ea0 */
     get word_4ea0(): number { return this.dv.getInt16(20128, true); }
     set word_4ea0(v: number) { this.dv.setInt16(20128, v, true); }
     /** word_4ea2 @0x4ea2 */
-    get word_4ea2(): Int16Array { return this.view('word_4ea2', Int16Array, 20130, 8); }
+    get word_4ea2(): Int16Array { return this.view('word_4ea2', Int16Array, 20130, 22703); }
     /** strReadPlusB @0x4eb2 */
-    get strReadPlusB(): Int8Array { return this.view('strReadPlusB', Int8Array, 20146, 11932); }
+    get strReadPlusB(): Int8Array { return this.view('strReadPlusB', Int8Array, 20146, 45390); }
     /** projPtr @0x7d4e */
     get projPtr(): number { return this.dv.getUint16(32078, true); }
     set projPtr(v: number) { this.dv.setUint16(32078, v, true); }
@@ -1526,13 +1526,13 @@ export class DataSegment extends Struct {
     get modelSeg(): number { return this.dv.getUint16(34144, true); }
     set modelSeg(v: number) { this.dv.setUint16(34144, v, true); }
     /** viewRect @0x85ca */
-    get viewRect(): Int16Array { return this.view('viewRect', Int16Array, 34250, 12); }
+    get viewRect(): Int16Array { return this.view('viewRect', Int16Array, 34250, 15643); }
     /** pageSegs @0x85e2 */
-    get pageSegs(): Uint16Array { return this.view('pageSegs', Uint16Array, 34274, 1491); }
+    get pageSegs(): Uint16Array { return this.view('pageSegs', Uint16Array, 34274, 15631); }
     /** viewSprites @0x9188 */
-    get viewSprites(): Uint32Array { return this.view('viewSprites', Uint32Array, 37256, 20); }
+    get viewSprites(): Uint32Array { return this.view('viewSprites', Uint32Array, 37256, 7070); }
     /** mapSprites @0x91d8 */
-    get mapSprites(): Uint32Array { return this.view('mapSprites', Uint32Array, 37336, 191); }
+    get mapSprites(): Uint32Array { return this.view('mapSprites', Uint32Array, 37336, 7050); }
     /** objLocalX @0x94d6 */
     get objLocalX(): number { return this.dv.getInt16(38102, true); }
     set objLocalX(v: number) { this.dv.setInt16(38102, v, true); }
@@ -1624,7 +1624,7 @@ export class DataSegment extends Struct {
     get word_9874(): number { return this.dv.getInt16(39028, true); }
     set word_9874(v: number) { this.dv.setInt16(39028, v, true); }
     /** messageBuf @0x9876 */
-    get messageBuf(): Int8Array { return this.view('messageBuf', Int8Array, 39030, 80); }
+    get messageBuf(): Int8Array { return this.view('messageBuf', Int8Array, 39030, 26506); }
     /** word_98c6 @0x98c6 */
     get word_98c6(): number { return this.dv.getInt16(39110, true); }
     set word_98c6(v: number) { this.dv.setInt16(39110, v, true); }
@@ -1635,7 +1635,7 @@ export class DataSegment extends Struct {
     get word_98ce(): number { return this.dv.getInt16(39118, true); }
     set word_98ce(v: number) { this.dv.setInt16(39118, v, true); }
     /** gText @0x98d0 */
-    get gText(): Int8Array { return this.view('gText', Int8Array, 39120, 8); }
+    get gText(): Int8Array { return this.view('gText', Int8Array, 39120, 26416); }
     /** word_98d8 @0x98d8 */
     get word_98d8(): number { return this.dv.getInt16(39128, true); }
     set word_98d8(v: number) { this.dv.setInt16(39128, v, true); }
@@ -1691,7 +1691,7 @@ export class DataSegment extends Struct {
     get dynTileCount(): number { return this.dv.getInt16(39170, true); }
     set dynTileCount(v: number) { this.dv.setInt16(39170, v, true); }
     /** grid3dg4 @0x9904 */
-    get grid3dg4(): Uint8Array { return this.view('grid3dg4', Uint8Array, 39172, 512); }
+    get grid3dg4(): Uint8Array { return this.view('grid3dg4', Uint8Array, 39172, 26364); }
     /** statusFlags @0x9b04 */
     get statusFlags(): number { return this.dv.getInt16(39684, true); }
     set statusFlags(v: number) { this.dv.setInt16(39684, v, true); }
@@ -1699,7 +1699,7 @@ export class DataSegment extends Struct {
     get word_9b06(): number { return this.dv.getInt16(39686, true); }
     set word_9b06(v: number) { this.dv.setInt16(39686, v, true); }
     /** grid3dg3 @0x9b08 */
-    get grid3dg3(): Uint8Array { return this.view('grid3dg3', Uint8Array, 39688, 512); }
+    get grid3dg3(): Uint8Array { return this.view('grid3dg3', Uint8Array, 39688, 25848); }
     /** word_9d08 @0x9d08 */
     get word_9d08(): number { return this.dv.getInt16(40200, true); }
     set word_9d08(v: number) { this.dv.setInt16(40200, v, true); }
@@ -1713,7 +1713,7 @@ export class DataSegment extends Struct {
     get word_9d0e(): number { return this.dv.getInt16(40206, true); }
     set word_9d0e(v: number) { this.dv.setInt16(40206, v, true); }
     /** grid3dg2 @0x9d10 */
-    get grid3dg2(): Uint8Array { return this.view('grid3dg2', Uint8Array, 40208, 512); }
+    get grid3dg2(): Uint8Array { return this.view('grid3dg2', Uint8Array, 40208, 25328); }
     /** foundObject @0x9f10 */
     get foundObject(): number { return this.dv.getUint16(40720, true); }
     set foundObject(v: number) { this.dv.setUint16(40720, v, true); }
@@ -1727,17 +1727,17 @@ export class DataSegment extends Struct {
     get byte_9f66(): number { return this.dv.getUint8(40806); }
     set byte_9f66(v: number) { this.dv.setUint8(40806, v); }
     /** grid3dg1 @0x9f68 */
-    get grid3dg1(): Uint8Array { return this.view('grid3dg1', Uint8Array, 40808, 256); }
+    get grid3dg1(): Uint8Array { return this.view('grid3dg1', Uint8Array, 40808, 24728); }
     /** word_a068 @0xa068 */
     get word_a068(): number { return this.dv.getInt16(41064, true); }
     set word_a068(v: number) { this.dv.setInt16(41064, v, true); }
     /** tileData @0xa06a */
-    get tileData(): Uint8Array { return this.view('tileData', Uint8Array, 41066, 4000); }
+    get tileData(): Uint8Array { return this.view('tileData', Uint8Array, 41066, 24470); }
     /** stallSpeed @0xb00a */
     get stallSpeed(): number { return this.dv.getUint16(45066, true); }
     set stallSpeed(v: number) { this.dv.setUint16(45066, v, true); }
     /** topLodGrid @0xb00c */
-    get topLodGrid(): Uint8Array { return this.view('topLodGrid', Uint8Array, 45068, 64); }
+    get topLodGrid(): Uint8Array { return this.view('topLodGrid', Uint8Array, 45068, 20468); }
     /** lastMissile @0xb04c */
     get lastMissile(): number { return this.dv.getInt16(45132, true); }
     set lastMissile(v: number) { this.dv.setInt16(45132, v, true); }
@@ -1770,9 +1770,9 @@ export class DataSegment extends Struct {
     get word_b170(): number { return this.dv.getInt16(45424, true); }
     set word_b170(v: number) { this.dv.setInt16(45424, v, true); }
     /** radarCover @0xb174 */
-    get radarCover(): Uint8Array { return this.view('radarCover', Uint8Array, 45428, 256); }
+    get radarCover(): Uint8Array { return this.view('radarCover', Uint8Array, 45428, 20108); }
     /** numberBuf @0xb274 */
-    get numberBuf(): Int8Array { return this.view('numberBuf', Int8Array, 45684, 18); }
+    get numberBuf(): Int8Array { return this.view('numberBuf', Int8Array, 45684, 19852); }
     /** word_b286 @0xb286 */
     get word_b286(): number { return this.dv.getInt16(45702, true); }
     set word_b286(v: number) { this.dv.setInt16(45702, v, true); }
@@ -1788,7 +1788,7 @@ export class DataSegment extends Struct {
     get alertX(): number { return this.dv.getInt16(45728, true); }
     set alertX(v: number) { this.dv.setInt16(45728, v, true); }
     /** worldObjects @0xb2a2 */
-    get worldObjects(): StructArray<WorldObject> { return this.structs('worldObjects', WorldObject, 45730, 75, 16); }
+    get worldObjects(): StructArray<WorldObject> { return this.structs('worldObjects', WorldObject, 45730, 1237, 16); }
     /** camZ @0xb752 */
     get camZ(): number { return this.dv.getInt32(46930, true); }
     set camZ(v: number) { this.dv.setInt32(46930, v, true); }
@@ -1805,7 +1805,7 @@ export class DataSegment extends Struct {
     get camAlt(): number { return this.dv.getInt16(46940, true); }
     set camAlt(v: number) { this.dv.setInt16(46940, v, true); }
     /** shapeSegs @0xb75e */
-    get shapeSegs(): Uint16Array { return this.view('shapeSegs', Uint16Array, 46942, 1); }
+    get shapeSegs(): Uint16Array { return this.view('shapeSegs', Uint16Array, 46942, 9297); }
     /** shapesSeg @0xb760 */
     get shapesSeg(): number { return this.dv.getUint16(46944, true); }
     set shapesSeg(v: number) { this.dv.setUint16(46944, v, true); }
@@ -1825,7 +1825,7 @@ export class DataSegment extends Struct {
     get camRollV(): number { return this.dv.getInt16(46960, true); }
     set camRollV(v: number) { this.dv.setInt16(46960, v, true); }
     /** dynTileEntries @0xb772 */
-    get dynTileEntries(): StructArray<DynTileEntry> { return this.structs('dynTileEntries', DynTileEntry, 46962, 30, 5); }
+    get dynTileEntries(): StructArray<DynTileEntry> { return this.structs('dynTileEntries', DynTileEntry, 46962, 2048, 5); }
     /** viewAlt @0xb808 */
     get viewAlt(): number { return this.dv.getInt16(47112, true); }
     set viewAlt(v: number) { this.dv.setInt16(47112, v, true); }
@@ -1841,12 +1841,12 @@ export class DataSegment extends Struct {
     /** nearestTile @0xba14 */
     get nearestTile(): TileObject { return this.struct('nearestTile', TileObject, 47636); }
     /** flightEvents @0xba2a */
-    get flightEvents(): StructArray<FlightEvent> { return this.structs('flightEvents', FlightEvent, 47658, 256, 6); }
+    get flightEvents(): StructArray<FlightEvent> { return this.structs('flightEvents', FlightEvent, 47658, 2048, 6); }
     /** startZ @0xc02a */
     get startZ(): number { return this.dv.getInt32(49194, true); }
     set startZ(v: number) { this.dv.setInt32(49194, v, true); }
     /** mapCamera @0xc02e */
-    get mapCamera(): Int16Array { return this.view('mapCamera', Int16Array, 49198, 1); }
+    get mapCamera(): Int16Array { return this.view('mapCamera', Int16Array, 49198, 8169); }
     /** word_c030 @0xc030 */
     get word_c030(): number { return this.dv.getInt16(49200, true); }
     set word_c030(v: number) { this.dv.setInt16(49200, v, true); }
@@ -1931,7 +1931,7 @@ export class DataSegment extends Struct {
     get explosionZ(): number { return this.dv.getInt16(49336, true); }
     set explosionZ(v: number) { this.dv.setInt16(49336, v, true); }
     /** worldBlockC0BA @0xc0ba */
-    get worldBlockC0BA(): Uint8Array { return this.view('worldBlockC0BA', Uint8Array, 49338, 128); }
+    get worldBlockC0BA(): Uint8Array { return this.view('worldBlockC0BA', Uint8Array, 49338, 16198); }
     /** word_c13a @0xc13a */
     get word_c13a(): number { return this.dv.getInt16(49466, true); }
     set word_c13a(v: number) { this.dv.setInt16(49466, v, true); }
@@ -1939,17 +1939,17 @@ export class DataSegment extends Struct {
     get word_c13c(): number { return this.dv.getInt16(49468, true); }
     set word_c13c(v: number) { this.dv.setInt16(49468, v, true); }
     /** aircraft @0xc13e */
-    get aircraft(): StructArray<Aircraft> { return this.structs('aircraft', Aircraft, 49470, 30, 36); }
+    get aircraft(): StructArray<Aircraft> { return this.structs('aircraft', Aircraft, 49470, 446, 36); }
     /** word_c576 @0xc576 */
     get word_c576(): number { return this.dv.getInt16(50550, true); }
     set word_c576(v: number) { this.dv.setInt16(50550, v, true); }
     /** shownMessage @0xc578 */
-    get shownMessage(): Int8Array { return this.view('shownMessage', Int8Array, 50552, 80); }
+    get shownMessage(): Int8Array { return this.view('shownMessage', Int8Array, 50552, 14984); }
     /** word_c5c8 @0xc5c8 */
     get word_c5c8(): number { return this.dv.getInt16(50632, true); }
     set word_c5c8(v: number) { this.dv.setInt16(50632, v, true); }
     /** numText @0xc5d8 */
-    get numText(): Int8Array { return this.view('numText', Int8Array, 50648, 40); }
+    get numText(): Int8Array { return this.view('numText', Int8Array, 50648, 14888); }
     /** word_c600 @0xc600 */
     get word_c600(): number { return this.dv.getInt16(50688, true); }
     set word_c600(v: number) { this.dv.setInt16(50688, v, true); }
@@ -1957,7 +1957,7 @@ export class DataSegment extends Struct {
     get word_c602(): number { return this.dv.getInt16(50690, true); }
     set word_c602(v: number) { this.dv.setInt16(50690, v, true); }
     /** shapeTargetCategory @0xc604 */
-    get shapeTargetCategory(): Uint8Array { return this.view('shapeTargetCategory', Uint8Array, 50692, 128); }
+    get shapeTargetCategory(): Uint8Array { return this.view('shapeTargetCategory', Uint8Array, 50692, 14844); }
     /** word_c684 @0xc684 */
     get word_c684(): number { return this.dv.getInt16(50820, true); }
     set word_c684(v: number) { this.dv.setInt16(50820, v, true); }
@@ -2007,9 +2007,9 @@ export class DataSegment extends Struct {
     get viewTarget(): number { return this.dv.getInt16(57000, true); }
     set viewTarget(v: number) { this.dv.setInt16(57000, v, true); }
     /** digitBuf @0xdeaa */
-    get digitBuf(): Int8Array { return this.view('digitBuf', Int8Array, 57002, 10); }
+    get digitBuf(): Int8Array { return this.view('digitBuf', Int8Array, 57002, 8534); }
     /** countBuf @0xdeb4 */
-    get countBuf(): Int8Array { return this.view('countBuf', Int8Array, 57012, 18); }
+    get countBuf(): Int8Array { return this.view('countBuf', Int8Array, 57012, 8524); }
     /** towerZ @0xdec6 */
     get towerZ(): number { return this.dv.getInt16(57030, true); }
     set towerZ(v: number) { this.dv.setInt16(57030, v, true); }
@@ -2044,7 +2044,7 @@ export class DataSegment extends Struct {
     get word_deda(): number { return this.dv.getInt16(57050, true); }
     set word_deda(v: number) { this.dv.setInt16(57050, v, true); }
     /** objectNames @0xdedc */
-    get objectNames(): Uint16Array { return this.view('objectNames', Uint16Array, 57052, 128); }
+    get objectNames(): Uint16Array { return this.view('objectNames', Uint16Array, 57052, 4242); }
     /** word_dfdc @0xdfdc */
     get word_dfdc(): number { return this.dv.getInt16(57308, true); }
     set word_dfdc(v: number) { this.dv.setInt16(57308, v, true); }
@@ -2055,7 +2055,7 @@ export class DataSegment extends Struct {
     get approachObject(): number { return this.dv.getInt16(57312, true); }
     set approachObject(v: number) { this.dv.setInt16(57312, v, true); }
     /** objectNameText @0xdfea */
-    get objectNameText(): Int8Array { return this.view('objectNameText', Int8Array, 57322, 750); }
+    get objectNameText(): Int8Array { return this.view('objectNameText', Int8Array, 57322, 8214); }
     /** missionTargets @0xe2d8 */
     get missionTargets(): StructArray<MissionTarget> { return this.structs('missionTargets', MissionTarget, 58072, 2, 18); }
     /** baseObject @0xe2dc */
@@ -2103,7 +2103,7 @@ export class DataSegment extends Struct {
     get camHead(): number { return this.dv.getInt16(58444, true); }
     set camHead(v: number) { this.dv.setInt16(58444, v, true); }
     /** gunRoundTable @0xe44e */
-    get gunRoundTable(): StructArray<GunRound> { return this.structs('gunRoundTable', GunRound, 58446, 20, 12); }
+    get gunRoundTable(): StructArray<GunRound> { return this.structs('gunRoundTable', GunRound, 58446, 590, 12); }
     /** lodTableA @0xe53e */
     get lodTableA(): number { return this.dv.getUint16(58686, true); }
     set lodTableA(v: number) { this.dv.setUint16(58686, v, true); }
@@ -2751,3 +2751,220 @@ export const SYM = {
     regs: 0xc5ca,
     sregs: 0xdfe2,
 } as const;
+
+/** Code addresses of the C routines (near function pointers stored in the data). */
+export const CODE: Record<string, number> = {
+    load3dShapes: 0xbd24,
+    loadFile: 0xea7c,
+    setMfdColor: 0x8929,
+    copyToPages: 0x8bd3,
+    main: 0x10,
+    drawCockpit: 0xf0,
+    drawMfdFrames: 0x1bf,
+    runGameSession: 0x233,
+    doNothing3: 0x2c0,
+    doNothing4: 0x2c1,
+    gfxInit: 0x2c2,
+    drawOrdnancePanel: 0x2fe,
+    render3DView: 0x3ce,
+    waitFrameSync: 0x4bb,
+    projectObjects: 0x4da,
+    scaleCoordToLod: 0x804,
+    process3dg: 0x865,
+    loadRegion3D: 0x97a,
+    setup3DTransform: 0xdae8,
+    setViewPosition: 0xdca9,
+    shapeModel: 0xc6b8,
+    updateTargetLock: 0x9aca,
+    rasterize3DWorld: 0xdb3e,
+    drawHudWorldOverlay: 0xa17e,
+    loadRegionShapes: 0x994,
+    loadRegionTerrain: 0xaf9,
+    load3DAll: 0xc2c,
+    printError: 0xcd1,
+    strcpyFromDot: 0xce7,
+    findNearestTileObject: 0xd08,
+    addTileEntry: 0xf31,
+    lookupTileEntry: 0xfb1,
+    drawStringActivePage: 0x8aa2,
+    drawNearestTileObject: 0xffb,
+    renderMapTerrain: 0x119c,
+    drawMapTiles: 0x11f2,
+    computeTileBounds: 0x1353,
+    worldToTileIndex: 0x13ac,
+    drawMapTileObject: 0x13e3,
+    transposeObjMatrix: 0xe54b,
+    drawProjectionSphere: 0x1442,
+    drawAttitudeBall: 0x17a3,
+    blitSprite: 0x91a4,
+    drawGroundBands: 0x1961,
+    drawSkyBands: 0x19ea,
+    drawViewSprite: 0x1a85,
+    drawMapSprite: 0x1ad6,
+    drawAltSprite: 0x1b1b,
+    applyRotationDelta: 0x2c6e,
+    rebuildOrientation: 0x2e43,
+    signedRatio16: 0x2e64,
+    valueToAngle: 0x2ebe,
+    complementAngle: 0x2f2f,
+    isqrt: 0x2f40,
+    multiplyMatrix3x3: 0xe578,
+    buildRotationMatrix: 0xe26b,
+    drawPanelNumber: 0x38ab,
+    drawPanelCounter3: 0x38f8,
+    drawPanelCounter4: 0x3926,
+    pauseUntilKey: 0x3939,
+    redrawPanel: 0x3968,
+    updateWorld: 0x39c4,
+    updateFlight: 0x1e9e,
+    updateAircraft: 0x5730,
+    drawPanelDigits: 0xd92d,
+    restoreDriverMode: 0xd6e5,
+    drawPanelButton: 0xd83e,
+    setLeftMfdMode: 0x80a0,
+    setRightMfdMode: 0x8113,
+    drawStoresCounts: 0x44a9,
+    drawStoresCount: 0x44c4,
+    releaseCountermeasure: 0x4512,
+    showMessage: 0x8b93,
+    playSound: 0xd6bf,
+    updateDecoys: 0x461c,
+    updateGunRounds: 0x465b,
+    updateParticles: 0x479c,
+    updateFallingObject: 0x483c,
+    setIndicator: 0x898b,
+    sub_cb72: 0xcb72,
+    clampRange: 0xc94e,
+    sub_caee: 0xcaee,
+    sub_cb07: 0xcb07,
+    initFlightState: 0x4857,
+    initWeaponBays: 0x48dd,
+    endFlight: 0x4926,
+    logEvent: 0x499e,
+    buildObjectName: 0x49e7,
+    sub_cb56: 0xcb56,
+    sub_784a: 0x784a,
+    sub_cb62: 0xcb62,
+    buildObjectShortName: 0x4a73,
+    loadWorldState: 0x4ad0,
+    nameTargetObjects: 0x4b57,
+    saveWorldState: 0x4c29,
+    transferWorldState: 0x4c41,
+    transferBlock: 0x4cef,
+    startTransfer: 0x4d2f,
+    animatePalette: 0x4d43,
+    updateGlideSlope: 0x4e0f,
+    updateCountermeasureLights: 0x4ebc,
+    setPanelLight: 0x4f05,
+    sub_c9d6: 0xc9d6,
+    updateSignature: 0x43ee,
+    updateRadars: 0x4f2a,
+    radarSweep: 0x516d,
+    radarSignal: 0x5460,
+    startWarning: 0x5588,
+    alertRadars: 0x559a,
+    handleKey: 0xcba0,
+    sub_cb1b: 0xcb1b,
+    sub_c987: 0xc987,
+    sub_d7bb: 0xd7bb,
+    drawPanelBar: 0x8316,
+    plotMapPoint: 0x8548,
+    drawMapArc: 0x863c,
+    drawNavPage: 0x9208,
+    restoreMapArea: 0x9770,
+    saveMapArea: 0x973c,
+    drawRoute: 0x94a5,
+    launchInfantrySam: 0x5616,
+    launchAircraft: 0x65d4,
+    aircraftRadarSweep: 0x62d0,
+    missileSeesTarget: 0x711f,
+    destroyAircraft: 0x71b4,
+    updateMissiles: 0x671a,
+    targetDestroyed: 0x7470,
+    destroyObject: 0x72a4,
+    sub_bc12: 0xbc12,
+    sub_bc77: 0xbc77,
+    canDestroyTile: 0x780a,
+    drawMap: 0x8387,
+    damageSystems: 0x74f6,
+    updateDamageMfd: 0x829d,
+    fireWeapon: 0x753f,
+    sub_bbed: 0xbbed,
+    sub_bcac: 0xbcac,
+    clearMfd: 0x8a4e,
+    drawTileObjectAt: 0x77d9,
+    drawViewDirection: 0x81f6,
+    drawStoresPage: 0x9678,
+    drawMissionPage: 0x97a4,
+    drawString: 0x8b04,
+    zoomMapIn: 0x8498,
+    zoomMapOut: 0x84d6,
+    mapScreenX: 0x8514,
+    mapScreenY: 0x852b,
+    mapPointOnScreen: 0x85ed,
+    drawMapLine: 0x86e5,
+    drawScreenLine: 0x871f,
+    drawMfdLine: 0x873f,
+    drawClippedLine: 0x87a9,
+    plotPixel: 0x8970,
+    drawScreenLine2: 0x8888,
+    drawRect: 0x88a8,
+    drawViewLine: 0x88f6,
+    fillMfdRect: 0x893f,
+    drawMfdText: 0x89fe,
+    clearMfdSide: 0x8a5e,
+    drawStringActivePage2: 0x8ad3,
+    drawNumber: 0x8b3b,
+    drawNumberRight: 0x8b5c,
+    damageFactor: 0x8bab,
+    drawBlipBox: 0x903f,
+    placeBlip: 0x90b9,
+    drawRadarSymbol: 0x9154,
+    drawFuelBar: 0x950e,
+    formatClock: 0x955c,
+    formatClockSeconds: 0x95c4,
+    appendTwoDigits: 0x9641,
+    doNothing5: 0x99a6,
+    drawIls: 0x99a7,
+    sub_cb39: 0xcb39,
+    drawThreatMap: 0x8c10,
+    updatePanel: 0x7898,
+    matrixToAngles: 0x2c9e,
+    drawObjectAt: 0xbd8f,
+    objectRange: 0xbb86,
+    aircraftRange: 0xbb9e,
+    measureTarget: 0xbbb4,
+    sub_bcd7: 0xbcd7,
+    drawObjectAtView: 0xbee1,
+    drawBlipDiamond: 0xb339,
+    updateViewDirection: 0xb3b3,
+    drawTargetBox: 0xb3e6,
+    drawGunCross: 0xb4f3,
+    drawMissileReticle: 0xb5af,
+    drawReticles: 0xb6ae,
+    labelBlip: 0xb77a,
+    formatRange: 0xb7f8,
+    projectPoint: 0xb85d,
+    viewRotate: 0xba13,
+    pointDepth: 0xba67,
+    findTileTarget: 0xbad1,
+    sub_c6de: 0xc6de,
+    drawPuffs: 0xc73c,
+    drawParticles: 0xc834,
+    sub_c8fa: 0xc8fa,
+    clampRange2: 0xc96d,
+    setGameSpeed: 0xd707,
+    setLodDistances: 0xd76b,
+    setWaypoint: 0xd7d0,
+    openPic: 0xd81d,
+    closePic: 0xd82f,
+    setViewport: 0xdb71,
+    setViewAngles: 0xdc64,
+    drawQueuedObjects: 0xdf08,
+    drawGlideSlopeLights: 0xd9a3,
+    queueObject: 0xdcc0,
+    insertDrawEntry: 0xddfe,
+    objectMatrixFromAngles: 0xe3e2,
+    drawTargetView: 0xbf71,
+    renderMainView: 0x2f82,
+};

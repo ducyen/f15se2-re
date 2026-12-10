@@ -1,5 +1,5 @@
 /** Small C runtime helpers used by the ported programs. */
-import type { Struct } from "./mem";
+import { Mem, type Struct } from "./mem";
 
 export const i8 = (v: number): number => ((v & 0xff) ^ 0x80) - 0x80;
 export const u8 = (v: number): number => v & 0xff;
@@ -66,8 +66,19 @@ let farResolver: ((seg: number, off: number) => [DataView, number]) | null = nul
 export function setFarResolver(r: ((seg: number, off: number) => [DataView, number]) | null) {
     farResolver = r;
 }
-/** A far pointer number. */
-export const MK_FP = (seg: number, off: number): number => (((seg & 0xffff) << 16) | (off & 0xffff)) >>> 0;
+/**
+ * A far pointer number. Segment 0 would read as a near pointer, so with a
+ * resolver 0:off is normalised to the same linear address with a segment (0:4F2 = 4F:2).
+ */
+export function MK_FP(seg: number, off: number): number {
+    seg &= 0xffff;
+    off &= 0xffff;
+    if (farResolver && seg === 0 && off >= 16) {
+        seg = off >> 4;
+        off &= 15;
+    }
+    return ((seg << 16) | off) >>> 0;
+}
 const strCache = new Map<string, DataView>();
 function loc(p: CPtr): [DataView, number] {
     if (typeof p === 'number') {
@@ -205,4 +216,14 @@ export function itoaBuf(v: number, buf: CPtr, radix: number): CPtr {
 export function structAssign(dst: Struct, src: Struct): void {
     const n = (dst.constructor as unknown as { SIZE: number }).SIZE;
     new Uint8Array(dst.mem.buf, dst.o, n).set(new Uint8Array(src.mem.buf, src.o, n));
+}
+
+/** C struct assignment `*dst = *src` where either side may be a struct view or a pointer. */
+export function copyStruct(dst: CPtr, src: CPtr, n: number): CPtr {
+    return memcpy(dst, src, n);
+}
+
+/** A struct-typed local variable: its own zeroed storage outside the data segment. */
+export function localStruct<T extends Struct>(cls: new (m: Mem, o: number) => T, n: number): T {
+    return new cls(new Mem(n), 0);
 }

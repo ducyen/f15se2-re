@@ -13,6 +13,7 @@ import {
     strcpy as cStrcpy, strlen as cStrlen, strupr as cStrupr, cstr, MK_FP
 } from '../c/cstd';
 import { host } from '../egame/host';
+import { farPtr } from './farmem';
 
 /** Variables that live outside the near data segment. */
 export const X = {
@@ -51,8 +52,8 @@ export const ultoa = (v: number, buf: CPtr, radix: number) => {
     b[o + s.length] = 0;
     return buf;
 };
-export const FP_OFF = (p: number) => p & 0xffff;
-export const FP_SEG = (p: number) => (p >>> 16) & 0xffff;
+export const FP_OFF = (p: CPtr) => farPtr(p) & 0xffff;
+export const FP_SEG = (p: CPtr) => farPtr(p) >>> 16;
 export function movedata(srcSeg: number, srcOff: number, dstSeg: number, dstOff: number, n: number) {
     const [sb, so] = ptrBytes(MK_FP(srcSeg, srcOff)), [db, dof] = ptrBytes(MK_FP(dstSeg, dstOff));
     db.set(sb.slice(so, so + (n & 0xffff)), dof);
@@ -240,6 +241,7 @@ export const sub_1088_0107 = todo('sub_1088_0107');
 export const sub_1088_0120 = todo('sub_1088_0120');
 export const sub_109d_006c = todo('sub_109d_006c');
 export const sub_109d_007c = todo('sub_109d_007c');
+export const sub_10a8_0000 = todo('sub_10a8_0000 (HUD)');
 export const sub_10a8_0004 = todo('sub_10a8_0004');
 export const sub_10a8_0008 = todo('sub_10a8_0008');
 export const sub_10a8_0c87 = todo('sub_10a8_0c87');
