@@ -126,6 +126,7 @@ function end(msg: string, err?: unknown) {
     if (err && !(err instanceof ExitSignal)) console.error(err);
     draw();
     status.textContent = msg;
+    canvas.classList.remove('start');
     if (playing) void startScreens(true);
     else fly.disabled = play.disabled = false;
 }
@@ -149,6 +150,8 @@ async function startScreens(resume: boolean) {
     host.keyQueue.length = 0;
     keyboard.attach(window);
     let code: number;
+    // START draws its own pointer
+    canvas.classList.add('start');
     try {
         loadStart(files, !resume);
         code = await runStart(resume);
@@ -163,6 +166,7 @@ async function startScreens(resume: boolean) {
     fly_(code);
 }
 function fly_(code: number) {
+    canvas.classList.remove('start');
     try {
         loadVgame(files!);
         vgStart();

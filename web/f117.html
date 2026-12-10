@@ -13,6 +13,7 @@
         /* 4:3 as on a CRT (the default), or 8:5: square pixels */
         canvas { --ratio: 4 / 3; display: block; margin: 12px auto; image-rendering: pixelated; width: min(96vw, calc((96vh - 60px) * var(--ratio))); aspect-ratio: var(--ratio); background: #000; }
         canvas.square { --ratio: 8 / 5; }
+        canvas.start { cursor: none; }
     </style>
 </head>
 <body>

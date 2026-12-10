@@ -94,9 +94,14 @@ export function sub_851a(p: CPtr): void {
     const [b, o] = ptrBytes(p);
     mem.u8.set(b.subarray(o, o + 40), 0x6982);
 }
-/** 8573 / 85a7: reset the mouse and set its range; move it to (e08a * 2, e08c): the pointer is the player's here. */
+/** 8573: reset the mouse and set its range: nothing to do here. */
 export const sub_8573 = noop;
-export const sub_85a7 = noop;
+/** 85a7: move the mouse to (e08a, e08c), as START does when the keys move its pointer (until the player's mouse moves). */
+export function sub_85a7(): number {
+    startHost.mouse.x = mem.dv.getInt16(0xe08a, true);
+    startHost.mouse.y = mem.dv.getInt16(0xe08c, true);
+    return 0;
+}
 
 // ---------------------------------------------------------------- DOS
 /** _dos_alloc (800a): a block of `bytes` rounded up to paragraphs; its segment, or a DOS error code (< 0x10). */
@@ -232,14 +237,15 @@ export function drv_69d1(desc: CPtr, s: CPtr) {
 }
 /** 0x0f setPageN */
 export const drv_69fe = (n: number) => gfx.setPageN(n);
-/** 0x17: an image from a far pointer (ctx, x, y, w, h, image) */
+/** 0x17: an image from a far pointer (ctx, x, y, w, h, image: w, h words then the pixels); colour 0 is transparent */
 export function drv_6a26(ctx: CPtr, x: number, y: number, w: number, h: number, img: CPtr): void {
     const page = paramBlock(ctx)[0] & 0xf;
     gfx.ensurePages(page + 1);
     const pg = gfx.pages[page], [b, o] = ptrBytes(img);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
         const px = x + i, py = y + j;
-        if (px >= 0 && px < 320 && py >= 0 && py < 200) pg[py * 320 + px] = b[o + 4 + j * w + i];
+        const c = b[o + 4 + j * w + i];
+        if (c !== 0 && px >= 0 && px < 320 && py >= 0 && py < 200) pg[py * 320 + px] = c;
     }
 }
 /** 0x2b copyRect */

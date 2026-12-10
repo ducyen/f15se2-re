@@ -37,6 +37,8 @@ function f117com(resume: boolean): void {
     // 0:4F2: set on a return from a mission (the roster's current pilot is kept)
     conv[0x4f2] = resume ? 1 : 0;
     comm.commData.field22 = 1;
+    // a mouse driver was found (bit 1; bit 0 is the joystick): START's menus follow the mouse
+    comm.commData.inputFlags |= 2;
     // the detail level VGAME reads (its commData->unk2e[4]): F117.COM leaves 3 on VGA
     comm.commData.unk32 = 3;
     // +0x20, VGAME's gfxInitResult: the segment of the third graphics page (the cockpit
