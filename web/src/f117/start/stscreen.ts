@@ -183,7 +183,7 @@ export function queuePalette(index: number = 0, rgb: any = 0, count: number = 0)
     let p: any = 0;
     p = D.palQueue[D.palQueueLen];
     at(PalChange, p).index = index;
-    at(PalChange, p).rgb = rgb;
+    at(PalChange, p).rgb = typeof rgb === 'number' ? rgb : ptrAdd(rgb, 0); // a view (D.bytes11be) as its near offset, not NaN = 0
     at(PalChange, p).count = count;
     ++D.palQueueLen;
 }

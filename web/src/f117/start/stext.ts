@@ -249,8 +249,10 @@ export function drv_6a26(ctx: CPtr, x: number, y: number, w: number, h: number, 
     }
 }
 /** 0x2b copyRect */
-export const drv_6a8a = (sp: number, sx: number, sy: number, dp: number, dx: number, dy: number, w: number, h: number) =>
+export const drv_6a8a = (sp: number, sx: number, sy: number, dp: number, dx: number, dy: number, w: number, h: number) => {
+    gfx.ensurePages(Math.max(sp & 0xf, dp & 0xf) + 1); // the quit screen saves page 1 to page 4 before anything loads there
     gfx.copyRect(sp, sx, sy, dp, dx, dy, w, h);
+};
 /** 0x30 the width of a character in a font */
 export const drv_6aa3 = (ch: number, font: number) => gfx.charWidth(ch & 0xff, font);
 /** 0x3d driver set-up (commData field24) */

@@ -98,15 +98,27 @@ if (!process.env.F117_SKIP_END) {
 }
 
 if (process.env.F117_START) {
+    // START again (as on the page): F117_START_KEYS / F117_START_MOUSE / F117_START_SHOTS
+    // as in f117-start-menus.ts (frames counted from START's start), shots into
+    // F117_OUT/f117-end-start-montage.png; F117_SWEEP moves the mouse all over and clicks
     const { loadStart: ls, runStart } = await import('../src/f117/start/stboot');
+    const list = (v: string | undefined) => (v ?? '').split(',').filter(Boolean).map(k => k.split(':').map(Number));
+    const keys = list(process.env.F117_START_KEYS), mouse = list(process.env.F117_START_MOUSE);
+    const shots = new Set(list(process.env.F117_START_SHOTS).map(v => v[0]));
     const startFrames = Number(process.env.F117_START_FRAMES ?? 300);
+    taken.length = 0;
     let sf = 0;
+    const done = () => { if (taken.length) { const t = [...taken]; montage(); fs.renameSync(path.join(out, 'f117-end-montage.png'), path.join(out, 'f117-end-start-montage.png')); taken.length = 0; void t; } };
     startHost.frame = async () => {
-        if (++sf % 20 === 0) console.log(`START frame ${sf} mouse ${startHost.mouse.x},${startHost.mouse.y}`);
+        sf++;
+        for (const [f, kw] of keys) if (f === sf) host.keyQueue.push(kw);
+        for (const [f, x, y, b] of mouse) if (f === sf) Object.assign(startHost.mouse, { x, y, buttons: b });
         if (process.env.F117_SWEEP) { const k = sf * 7; startHost.mouse.x = (k * 13) % 320; startHost.mouse.y = Math.floor(k / 320) * 9 % 200; startHost.mouse.buttons = sf % 50 === 25 ? 1 : 0; }
-        if (sf % enterEvery === 0) { for (let k = (sf / enterEvery) % 5; k > 0; k--) host.keyQueue.push(0x5000); host.keyQueue.push(0x1c0d); }
-        if (sf >= startFrames) throw new Error(`START still running after ${sf} frames (no hang)`);
+        if (process.env.F117_WATCH) { const { mem: sm } = await import("../src/f117/start/stdata.generated"); const [a, n] = process.env.F117_WATCH.split(":").map(Number); const v = Array.from(sm.u8.subarray(a, a + n)).join(","); if (v !== (globalThis as any).__w) { console.log(`frame ${sf}: ${v}`); (globalThis as any).__w = v; } }
+        if (shots.has(sf)) taken.push(rgb());
+        if (sf >= startFrames) { done(); throw new Error(`START still running after ${sf} frames (no hang)`); }
     };
     ls(files, false);
     console.log(`START exit ${(await runStart(true)).toString(16)}`);
+    done();
 }
