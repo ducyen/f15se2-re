@@ -8,9 +8,10 @@ import { GameFiles } from '../../data/gameFiles';
 import { host } from '../../egame/host';
 import { Keyboard } from '../../egame/keyboard';
 import { loadStart, startAutoMission } from '../start/stboot';
-import { loadVgame, vgStart, vgStep } from '../vgboot';
+import { loadVgame, vgFinish, vgStart, vgStep } from '../vgboot';
 import { D } from '../vgdata.generated';
-import { dac, ExitSignal, vgKeyScan } from '../vgext';
+import { dac, ExitSignal, sound, vgKeyScan } from '../vgext';
+import { F117Sound, type F117SoundDevice } from './f117sound';
 import { TICK_HZ, timerTick } from '../vgtimer';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,6 +20,20 @@ const fly = $<HTMLButtonElement>('fly');
 const canvas = $<HTMLCanvasElement>('screen');
 const ctx = canvas.getContext('2d')!;
 const image = ctx.createImageData(W, H);
+
+// settings, kept between visits
+const pref = (id: string, def: string, apply: (v: string) => void) => {
+    const el = $<HTMLSelectElement>(id), key = 'f117.' + id;
+    el.value = localStorage.getItem(key) ?? def;
+    apply(el.value);
+    el.addEventListener('change', () => { localStorage.setItem(key, el.value); apply(el.value); });
+    return el;
+};
+const audio = new F117Sound();
+(window as unknown as { f117audio: F117Sound }).f117audio = audio;
+const soundSel = pref('sound', 'adlib', () => {});
+pref('volume', '1', v => audio.setVolume(Number(v)));
+pref('shape', '43', v => canvas.classList.toggle('square', v === '85'));
 
 const NEEDED = ['START.EXE', 'VGAME.EXE', 'ROSTER.FIL', '256PIT.PIC'];
 let files: GameFiles | null = null;
@@ -60,6 +75,7 @@ const keyboard = new Keyboard(scan => {
     while (q.length > 1 && q[0] === q[1]) q.shift();
 });
 let raf = 0;
+let flying = false;
 function run() {
     let last = performance.now(), acc = 0, ticks = 0;
     const frame = (now: number) => {
@@ -85,6 +101,10 @@ function run() {
 }
 function end(msg: string, err?: unknown) {
     cancelAnimationFrame(raf);
+    if (flying) {
+        flying = false;
+        try { vgFinish(); } catch { /* the flight state may be broken after an error */ }
+    }
     keyboard.detach(window);
     if (err && !(err instanceof ExitSignal)) console.error(err);
     draw();
@@ -92,15 +112,19 @@ function end(msg: string, err?: unknown) {
     fly.disabled = false;
 }
 
-fly.addEventListener('click', () => {
+fly.addEventListener('click', async () => {
     if (!files) return;
     fly.disabled = true;
     host.keyQueue.length = 0;
+    // the sound driver, started from the click (browsers want a user gesture for audio)
+    await audio.start(files, soundSel.value as F117SoundDevice);
+    sound.sink = audio;
     try {
         loadStart(files);
         const code = startAutoMission();
         loadVgame(files);
         vgStart();
+        flying = true;
         status.textContent = `Flying (START exit ${code.toString(16)}).`;
     } catch (err) {
         return end(`Error: ${(err as Error).message}`, err);

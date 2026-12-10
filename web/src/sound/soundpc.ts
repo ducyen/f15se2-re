@@ -45,6 +45,20 @@ export const SLOT = {
 
 interface Call { slot: number; args: number[]; id?: number }
 
+/**
+ * How a game drives its sound overlay: the jump table entries of its timer and noise
+ * ticks, and how many of the game's timer ticks call the driver's tick.
+ * - F-15 (EGAME/START): ten entries, timerTick 7, noiseTick 8, every tick.
+ * - F-117A (VGAME, ASOUND.117 etc.): five entries (0 setup, 1 the command dispatcher
+ *   drv_313, 2 shutdown, 3 timer tick, 4 noise tick); VGAME's timer interrupt (0:1e67)
+ *   skips the driver's tick on every 7th game tick, and like EGAME runs five times
+ *   faster while the tick returns > 0 (on VGA its timer is the fixed 60 Hz 0x4dae).
+ */
+export interface SoundProfile { timerTick: number; noiseTick: number; skipEvery: number }
+export const PROFILE_F15: SoundProfile = { timerTick: 7, noiseTick: 8, skipEvery: 0 };
+export const PROFILE_F117: SoundProfile = { timerTick: 3, noiseTick: 4, skipEvery: 7 };
+export const F117_ENTRY = { setup: 0, command: 1, shutdown: 2 } as const;
+
 interface PitChannel {
     reload: number;      // 1..65536
     mode: number;
@@ -78,6 +92,8 @@ export class SoundPC implements CpuHost {
     private egame = false;
     private runDivider = 1;
     private countdown = 1;
+    private profile: SoundProfile = PROFILE_F15;
+    private skipCount = 0;
 
     /** Set by the main thread: a key is waiting in the BIOS buffer (INT 16h and the 40:1A/1C pointers). */
     get keyAvail() { return this._keyAvail; }
@@ -138,7 +154,8 @@ export class SoundPC implements CpuHost {
     }
 
     /** Load the driver overlay and, optionally, F15DGTL.BIN for sample playback. */
-    load(exe: Uint8Array, samples?: Uint8Array) {
+    load(exe: Uint8Array, samples?: Uint8Array, profile: SoundProfile = PROFILE_F15) {
+        this.profile = profile;
         this.ovl = loadOverlay(this.cpu, exe, DRIVER_SEG);
         if (samples) this.cpu.mem.set(samples.subarray(0, 0x40000), SAMPLE_SEG * 16);
         const name = this.ovl.name;
@@ -151,9 +168,9 @@ export class SoundPC implements CpuHost {
         const save = [0x50, 0x53, 0x51, 0x52, 0x56, 0x57, 0x55, 0x1e, 0x06];
         const restore = [0x07, 0x1f, 0x5d, 0x5f, 0x5e, 0x5a, 0x59, 0x5b, 0x58, 0xcd, 0xf4, 0xcf];
         const m = this.cpu.mem, put = (off: number, b: number[]) => m.set(b, STUB * 16 + off);
-        put(ISR_TICK, [...save, ...far(SLOT.timerTick), 0xcd, 0xf5, ...restore]);
-        put(ISR_NOISE, [...save, ...far(SLOT.noiseTick), ...restore]);
-        put(ISR_BOTH, [...save, ...far(SLOT.timerTick), 0xcd, 0xf5, ...far(SLOT.noiseTick), ...restore]);
+        put(ISR_TICK, [...save, ...far(profile.timerTick), 0xcd, 0xf5, ...restore]);
+        put(ISR_NOISE, [...save, ...far(profile.noiseTick), ...restore]);
+        put(ISR_BOTH, [...save, ...far(profile.timerTick), 0xcd, 0xf5, ...far(profile.noiseTick), ...restore]);
         return { samplesSeg: SAMPLE_SEG, name };
     }
 
@@ -363,6 +380,7 @@ export class SoundPC implements CpuHost {
         if (vec[0] === STUB && vec[1] === GAME_ISR_MARK) {
             let tick = false;
             if (--this.countdown <= 0) { this.countdown = this.runDivider; tick = true; }
+            if (tick && this.profile.skipEvery && ++this.skipCount >= this.profile.skipEvery) { this.skipCount = 0; tick = false; }
             const noise = this.runDivider !== 1;
             if (!tick && !noise) return;
             cpu.push(cpu.flags); cpu.push(cpu.s[S.CS]); cpu.push(cpu.ip);

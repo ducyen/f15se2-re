@@ -19,7 +19,7 @@ import { drawAttitudeBall } from './vgsphere';
 import { renderMainView, updateFlight, updateWorld } from './vgview';
 import { saveWorldState } from './vgworld';
 import { setEngineImage } from './vg3dx';
-import { cancelKeyWait, gfx_initOverlay, serviceKeyWait, setFadeSteps, sub_10a8_0000, vgKeyReset } from './vgext';
+import { cancelKeyWait, drv_313, gfx_initOverlay, restoreTimerIrqHandler, serviceKeyWait, setFadeSteps, setTimerIrqHandler, sub_10a8_0000, vgKeyReset } from './vgext';
 
 /** DGROUP's paragraph: MSC's start-up loads it (mov di, DGROUP) in its first instructions. */
 export function findDgroup(img: Uint8Array, entry: { cs: number; ip: number }): number {
@@ -54,6 +54,8 @@ export function vgStart(): void {
     D.gfxBufPtr = comm.commData.gfxInitResult;
     drawCockpit();
     drawStoresCounts();
+    // runGameSession: the timer interrupt that also ticks the sound driver
+    setTimerIrqHandler();
 }
 
 /** One iteration of the flight loop; false once the flight is over. */
@@ -79,5 +81,10 @@ export function vgStep(): boolean {
 
 /** runGameSession's end: back to START/END. */
 export function vgFinish(): void {
+    // runGameSession after the loop: engine and sounds off, the speech data released
+    drv_313(0x17, 0);
+    drv_313(0);
     saveWorldState();
+    if (D.speechBuf !== 0) drv_313(0x28, 0, 0, 0);
+    restoreTimerIrqHandler();
 }

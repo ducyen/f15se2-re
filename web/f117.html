@@ -9,7 +9,10 @@
         body { margin: 0; background: #111; color: #ccc; font: 14px system-ui, sans-serif; }
         #bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #222; }
         #bar .button { cursor: pointer; padding: 2px 8px; border: 1px solid #555; border-radius: 3px; }
-        canvas { display: block; margin: 12px auto; image-rendering: pixelated; width: min(96vw, calc(96vh * 4 / 3 - 60px)); aspect-ratio: 4 / 3; background: #000; }
+        #bar select { background: #111; color: #ccc; border: 1px solid #555; }
+        /* 4:3 as on a CRT (the default), or 8:5: square pixels */
+        canvas { --ratio: 4 / 3; display: block; margin: 12px auto; image-rendering: pixelated; width: min(96vw, calc((96vh - 60px) * var(--ratio))); aspect-ratio: var(--ratio); background: #000; }
+        canvas.square { --ratio: 8 / 5; }
     </style>
 </head>
 <body>
@@ -17,6 +20,9 @@
         <strong>F-117A</strong>
         <label class="button">Game folder…<input type="file" id="pick" webkitdirectory multiple hidden /></label>
         <button id="fly" disabled>Quick mission</button>
+        <label>Sound <select id="sound"><option value="adlib">AdLib</option><option value="speaker">PC speaker</option><option value="off">Off</option></select></label>
+        <label>Volume <select id="volume"><option value="0.25">25%</option><option value="0.5">50%</option><option value="1">100%</option><option value="1.5">150%</option></select></label>
+        <label>Screen <select id="shape"><option value="43">4:3 (CRT)</option><option value="85">8:5 (square pixels)</option></select></label>
         <span id="status">Looking for the game files…</span>
     </header>
     <canvas id="screen" width="320" height="200"></canvas>

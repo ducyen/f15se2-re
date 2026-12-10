@@ -113,8 +113,14 @@ export const _dos_allocmem = todo('_dos_allocmem');
 export const audio_shutdown = () => { host.audio?.shutdown?.(); return 0; };
 export const installCBreakHandler = noop;
 export const restoreCbreakHandler = noop;
-export const setTimerIrqHandler = () => { host.audio?.timer?.(true, true); return 0; };
-export const restoreTimerIrqHandler = () => { host.audio?.timer?.(false, true); return 0; };
+/** Where VGAME's sound goes: the driver's command entry (drv_313) and its timer ticks. */
+export interface F117SoundSink {
+    command(op: number, args: number[]): void;
+    timer(on: boolean): void;
+}
+export const sound: { sink: F117SoundSink | null } = { sink: null };
+export const setTimerIrqHandler = () => { sound.sink?.timer(true); return 0; };
+export const restoreTimerIrqHandler = () => { sound.sink?.timer(false); return 0; };
 export const setInt9Handler = noop;
 export const restoreInt9Handler = noop;
 export const setupOverlaySlots = noop;
@@ -212,7 +218,10 @@ export function drv_2e1(): number {
 /** 0x5e joystick button */
 export const drv_2eb = (_button: number) => 0;
 /** The sound driver entry: an operation and its arguments. */
-export const drv_313 = (_op: number, ..._args: number[]) => 0;
+export const drv_313 = (op: number, ...args: number[]) => {
+    sound.sink?.command(op & 0xffff, args.map(a => a & 0xffff));
+    return 0;
+};
 
 // ---------------------------------------------------------------- far library (assembly in the original)
 /** 109d:0006: (a*b) >> 15, rounded by bit 14 (the name is historical: it is a Q15 multiply). */

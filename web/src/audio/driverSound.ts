@@ -33,12 +33,12 @@ export class DriverSound {
         };
     }
 
-    static async create(ctx: AudioContext, dest: AudioNode, exe: Uint8Array, samples?: Uint8Array): Promise<DriverSound> {
+    static async create(ctx: AudioContext, dest: AudioNode, exe: Uint8Array, samples?: Uint8Array, game: 'f15' | 'f117' = 'f15'): Promise<DriverSound> {
         await ctx.audioWorklet.addModule(workletUrl);
         const node = new AudioWorkletNode(ctx, 'f15-sound-driver', { numberOfInputs: 0, outputChannelCount: [1] });
         node.connect(dest);
         const d = new DriverSound(node);
-        d.post({ t: 'load', exe: exe.slice(), samples: samples?.slice() });
+        d.post({ t: 'load', exe: exe.slice(), samples: samples?.slice(), game });
         return d;
     }
 
@@ -46,6 +46,8 @@ export class DriverSound {
 
     setup(egame: boolean) { this.post({ t: 'setup', egame }); }
     shutdown() { this.post({ t: 'shutdown' }); }
+    /** F-117A's drv_313(op, ...args). */
+    f117(op: number, args: number[]) { this.post({ t: 'f117', op, args }); }
     timer(on: boolean, egame: boolean) { this.post({ t: 'timer', on, egame }); }
     call(slot: number, ...args: number[]) { this.post({ t: 'call', slot, args }); }
     key(avail: boolean) { this.post({ t: 'key', avail }); }
