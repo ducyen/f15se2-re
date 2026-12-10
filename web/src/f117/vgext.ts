@@ -314,7 +314,8 @@ export function sub_1001_024c(desc: CPtr, x1: number, y1: number, x2: number, y2
 /** 1001:032a: the line clipRect[0],[2] - clipRect[1],[3], clipped, in the current colour and page. */
 export function sub_1001_032a(): void {
     const m = vgMem.dv, w = (o: number) => m.getInt16(0x2299 + o * 2, true);
-    gfx.drawLineClipped(w(0), w(2), w(1), w(3), 319, 199);
+    // clipped to (0,0)-(clipMaxX, clipMaxY) from the origin drv_19c set (drawClippedLine narrows it to an MFD)
+    gfx.drawLineClipped(w(0), w(2), w(1), w(3), m.getInt16(0x2293, true), m.getInt16(0x2295, true));
 }
 export const sub_1001_0504 = todo('sub_1001_0504');
 export const sub_1001_051f = todo('sub_1001_051f');
