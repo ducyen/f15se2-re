@@ -26,7 +26,8 @@ function todo(name: string) {
 }
 export const memset = (p: CPtr, v: number, n: number) => cMemset(p, v, n);
 export const zeroMem = (p: CPtr, n: number) => cMemset(p, 0, n);
-export function copyMem(dst: CPtr, src: CPtr, n: number) {
+/** copyMem(src, dst, n): the source first, as movmem (start.h) */
+export function copyMem(src: CPtr, dst: CPtr, n: number) {
     const [db, d] = ptrBytes(dst), [sb, s] = ptrBytes(src);
     db.set(sb.slice(s, s + n), d);
 }
