@@ -13,8 +13,9 @@ export class Mem {
     readonly dv: DataView;
     readonly u8: Uint8Array;
 
-    constructor(size: number) {
-        this.buf = new ArrayBuffer(size);
+    /** A new segment of `size` bytes, or one over an existing buffer (F-117A's conventional memory). */
+    constructor(size: number | ArrayBuffer) {
+        this.buf = typeof size === 'number' ? new ArrayBuffer(size) : size;
         this.dv = new DataView(this.buf);
         this.u8 = new Uint8Array(this.buf);
     }

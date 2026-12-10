@@ -81,3 +81,11 @@ export function unpackLzexe(b: Uint8Array): Uint8Array {
     }
     return out.slice(0, n);
 }
+
+/** The entry point (CS:IP relative to the load image), from the LZEXE info block when packed. */
+export function exeEntry(b: Uint8Array): { cs: number; ip: number } {
+    if (!isMz(b)) throw new Error('not an MZ executable');
+    if (!isLzexe(b)) return { cs: u16(b, 0x16), ip: u16(b, 0x14) };
+    const info = (u16(b, 8) + u16(b, 0x16)) * 16;
+    return { cs: u16(b, info + 2), ip: u16(b, info) };
+}

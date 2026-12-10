@@ -322,6 +322,7 @@ export class Parser {
     declarator(base: CType, far: boolean): { name: string; type: CType } {
         let t = base;
         let ptrFar = far;
+        while (this.is('far') || this.is('FAR')) { this.next(); ptrFar = true; }
         while (this.is('*')) {
             this.next();
             t = { k: 'ptr', to: t, far: ptrFar };
@@ -543,6 +544,92 @@ function align(t: CType): number {
     return sizeOf(t) >= 2 ? 2 : 1;
 }
 
+/** Struct classes, the DataSegment class (one accessor per global at g.off), ADDR and ENUMS. */
+export function emitAccessors(L: string[], globals: Global[], dsInit = 'export const D = new DataSegment(mem, 0);') {
+    const used = new Set<string>();
+    const collect = (t: CType) => {
+        if (t.k === 'struct' && !used.has(t.name)) {
+            used.add(t.name);
+            for (const f of structs.get(t.name)!.fields) collect(f.type);
+        } else if (t.k === 'arr') collect(t.of);
+        else if (t.k === 'union') t.fields.forEach(f => collect(f.type));
+    };
+    for (const g of globals) collect(g.type);
+    // struct classes for every struct (also those only used by code)
+    for (const s of structs.values()) if (s.name && !s.name.startsWith('Terrain')) collect({ k: 'struct', name: s.name });
+
+    const tsPrimGet = (p: Prim, o: string) => ({ i8: `this.dv.getInt8(${o})`, u8: `this.dv.getUint8(${o})`, i16: `this.dv.getInt16(${o}, true)`, u16: `this.dv.getUint16(${o}, true)`, i32: `this.dv.getInt32(${o}, true)`, u32: `this.dv.getUint32(${o}, true)` })[p];
+    const tsPrimSet = (p: Prim, o: string) => ({ i8: `this.dv.setInt8(${o}, v)`, u8: `this.dv.setUint8(${o}, v)`, i16: `this.dv.setInt16(${o}, v, true)`, u16: `this.dv.setUint16(${o}, v, true)`, i32: `this.dv.setInt32(${o}, v, true)`, u32: `this.dv.setUint32(${o}, v, true)` })[p];
+    const typedArray = (p: Prim) => ({ i8: 'Int8Array', u8: 'Uint8Array', i16: 'Int16Array', u16: 'Uint16Array', i32: 'Int32Array', u32: 'Uint32Array' })[p];
+    const flatPrim = (t: CType): { p: Prim; n: number } | null => {
+        if (t.k === 'prim') return { p: t.p, n: 1 };
+        if (t.k === 'ptr') return { p: t.far ? 'u32' : 'u16', n: 1 };
+        if (t.k === 'arr') { const e = flatPrim(t.of); return e ? { p: e.p, n: e.n * t.n } : null; }
+        return null;
+    };
+
+    function accessor(name: string, t: CType, base: string, indent: string, cacheHost: string): string[] {
+        const out: string[] = [];
+        if (t.k === 'prim' || t.k === 'ptr') {
+            const p: Prim = t.k === 'prim' ? t.p : t.far ? 'u32' : 'u16';
+            out.push(`${indent}get ${name}(): number { return ${tsPrimGet(p, base)}; }`);
+            out.push(`${indent}set ${name}(v: number) { ${tsPrimSet(p, base)}; }`);
+        } else if (t.k === 'arr' && flatPrim(t)) {
+            const fp = flatPrim(t)!;
+            const ta = typedArray(fp.p);
+            // typed array views need natural alignment; fall back to unaligned-safe helper
+            out.push(`${indent}get ${name}(): ${ta} { return ${cacheHost}.view('${name}', ${ta}, ${base}, ${fp.n}); }`);
+        } else if (t.k === 'arr' && t.of.k === 'struct') {
+            const sz = sizeOf(t.of);
+            out.push(`${indent}get ${name}(): StructArray<${t.of.name}> { return ${cacheHost}.structs('${name}', ${t.of.name}, ${base}, ${t.n}, ${sz}); }`);
+        } else if (t.k === 'arr' && t.of.k === 'arr' && t.of.of.k === 'struct') {
+            throw new Error('nested struct arrays unsupported');
+        } else if (t.k === 'struct') {
+            out.push(`${indent}get ${name}(): ${t.name} { return ${cacheHost}.struct('${name}', ${t.name}, ${base}); }`);
+        } else if (t.k === 'union') {
+            const big = sizeOf(t) === 4;
+            const wf = t.fields.find(f => f.type.k === 'prim' || f.type.k === 'ptr');
+            const signed = wf && wf.type.k === 'prim' && wf.type.p.startsWith('i');
+            out.push(`${indent}get ${name}(): ${big ? 'Union32' : 'Union16'} { return ${cacheHost}.union('${name}', ${big ? 'Union32' : 'Union16'}, ${base}, ${signed ? 'true' : 'false'}); }`);
+        } else {
+            out.push(`${indent}/* ${name}: unsupported type */`);
+        }
+        return out;
+    }
+
+    for (const name of [...used].sort()) {
+        const s = structs.get(name)!;
+        L.push(`export class ${name} extends Struct {`);
+        L.push(`    static readonly SIZE = ${s.size};`);
+        L.push(`    static readonly OFFSETS: Record<string, number> = { ${s.fields.map(f => `${f.name}: ${f.off}`).join(', ')} };`);
+        for (const f of s.fields) {
+            L.push(`    /** +0x${f.off.toString(16)} */`);
+            L.push(...accessor(f.name, f.type, `this.o + ${f.off}`, '    ', 'this'));
+        }
+        L.push('}');
+        L.push('');
+    }
+
+    L.push('/** Every global of the data segment, by its C name. */');
+    L.push('export class DataSegment extends Struct {');
+    for (const g of globals) {
+        L.push(`    /** ${g.name} @0x${g.off.toString(16)} */`);
+        L.push(...accessor(g.name, g.type, `${g.off}`, '    ', 'this'));
+    }
+    L.push('}');
+    L.push(dsInit);
+    L.push('');
+    L.push('/** Near address of each global (for pointer arithmetic / &global). */');
+    L.push('export const ADDR = {');
+    for (const g of globals) L.push(`    ${g.name}: 0x${g.off.toString(16)},`);
+    L.push('} as const;');
+    L.push('');
+    L.push('export const ENUMS = {');
+    for (const [k, v] of enums) L.push(`    ${k}: ${v},`);
+    L.push('} as const;');
+    return used.size;
+}
+
 function main() {
     const args = process.argv.slice(2);
     const sep = args.indexOf('--');
@@ -681,88 +768,8 @@ import { setNearSegment } from '../c/cstd';`);
     L.push('}');
     L.push('');
 
-    const used = new Set<string>();
-    const collect = (t: CType) => {
-        if (t.k === 'struct' && !used.has(t.name)) {
-            used.add(t.name);
-            for (const f of structs.get(t.name)!.fields) collect(f.type);
-        } else if (t.k === 'arr') collect(t.of);
-        else if (t.k === 'union') t.fields.forEach(f => collect(f.type));
-    };
-    for (const g of globals) collect(g.type);
-    // struct classes for every struct (also those only used by code)
-    for (const s of structs.values()) if (s.name && !s.name.startsWith('Terrain')) collect({ k: 'struct', name: s.name });
-
-    const tsPrimGet = (p: Prim, o: string) => ({ i8: `this.dv.getInt8(${o})`, u8: `this.dv.getUint8(${o})`, i16: `this.dv.getInt16(${o}, true)`, u16: `this.dv.getUint16(${o}, true)`, i32: `this.dv.getInt32(${o}, true)`, u32: `this.dv.getUint32(${o}, true)` })[p];
-    const tsPrimSet = (p: Prim, o: string) => ({ i8: `this.dv.setInt8(${o}, v)`, u8: `this.dv.setUint8(${o}, v)`, i16: `this.dv.setInt16(${o}, v, true)`, u16: `this.dv.setUint16(${o}, v, true)`, i32: `this.dv.setInt32(${o}, v, true)`, u32: `this.dv.setUint32(${o}, v, true)` })[p];
-    const typedArray = (p: Prim) => ({ i8: 'Int8Array', u8: 'Uint8Array', i16: 'Int16Array', u16: 'Uint16Array', i32: 'Int32Array', u32: 'Uint32Array' })[p];
-    const flatPrim = (t: CType): { p: Prim; n: number } | null => {
-        if (t.k === 'prim') return { p: t.p, n: 1 };
-        if (t.k === 'ptr') return { p: t.far ? 'u32' : 'u16', n: 1 };
-        if (t.k === 'arr') { const e = flatPrim(t.of); return e ? { p: e.p, n: e.n * t.n } : null; }
-        return null;
-    };
-
-    function accessor(name: string, t: CType, base: string, indent: string, cacheHost: string): string[] {
-        const out: string[] = [];
-        if (t.k === 'prim' || t.k === 'ptr') {
-            const p: Prim = t.k === 'prim' ? t.p : t.far ? 'u32' : 'u16';
-            out.push(`${indent}get ${name}(): number { return ${tsPrimGet(p, base)}; }`);
-            out.push(`${indent}set ${name}(v: number) { ${tsPrimSet(p, base)}; }`);
-        } else if (t.k === 'arr' && flatPrim(t)) {
-            const fp = flatPrim(t)!;
-            const ta = typedArray(fp.p);
-            // typed array views need natural alignment; fall back to unaligned-safe helper
-            out.push(`${indent}get ${name}(): ${ta} { return ${cacheHost}.view('${name}', ${ta}, ${base}, ${fp.n}); }`);
-        } else if (t.k === 'arr' && t.of.k === 'struct') {
-            const sz = sizeOf(t.of);
-            out.push(`${indent}get ${name}(): StructArray<${t.of.name}> { return ${cacheHost}.structs('${name}', ${t.of.name}, ${base}, ${t.n}, ${sz}); }`);
-        } else if (t.k === 'arr' && t.of.k === 'arr' && t.of.of.k === 'struct') {
-            throw new Error('nested struct arrays unsupported');
-        } else if (t.k === 'struct') {
-            out.push(`${indent}get ${name}(): ${t.name} { return ${cacheHost}.struct('${name}', ${t.name}, ${base}); }`);
-        } else if (t.k === 'union') {
-            const big = sizeOf(t) === 4;
-            const wf = t.fields.find(f => f.type.k === 'prim' || f.type.k === 'ptr');
-            const signed = wf && wf.type.k === 'prim' && wf.type.p.startsWith('i');
-            out.push(`${indent}get ${name}(): ${big ? 'Union32' : 'Union16'} { return ${cacheHost}.union('${name}', ${big ? 'Union32' : 'Union16'}, ${base}, ${signed ? 'true' : 'false'}); }`);
-        } else {
-            out.push(`${indent}/* ${name}: unsupported type */`);
-        }
-        return out;
-    }
-
-    for (const name of [...used].sort()) {
-        const s = structs.get(name)!;
-        L.push(`export class ${name} extends Struct {`);
-        L.push(`    static readonly SIZE = ${s.size};`);
-        L.push(`    static readonly OFFSETS: Record<string, number> = { ${s.fields.map(f => `${f.name}: ${f.off}`).join(', ')} };`);
-        for (const f of s.fields) {
-            L.push(`    /** +0x${f.off.toString(16)} */`);
-            L.push(...accessor(f.name, f.type, `this.o + ${f.off}`, '    ', 'this'));
-        }
-        L.push('}');
-        L.push('');
-    }
-
-    L.push('/** Every global of the data segment, by its C name. */');
-    L.push('export class DataSegment extends Struct {');
-    for (const g of globals) {
-        L.push(`    /** ${g.name} @0x${g.off.toString(16)} */`);
-        L.push(...accessor(g.name, g.type, `${g.off}`, '    ', 'this'));
-    }
-    L.push('}');
-    L.push(`export const D = new DataSegment(mem, 0);`);
-    L.push('');
-    L.push('/** Near address of each global (for pointer arithmetic / &global). */');
-    L.push('export const ADDR = {');
-    for (const g of globals) L.push(`    ${g.name}: 0x${g.off.toString(16)},`);
-    L.push('} as const;');
-    L.push('');
-    L.push('export const ENUMS = {');
-    for (const [k, v] of enums) L.push(`    ${k}: ${v},`);
-    L.push('} as const;');
+    const nStructs = emitAccessors(L, globals);
     fs.writeFileSync(out, L.join('\n') + '\n');
-    console.log(`${globals.length} globals, ${used.size} structs, ${memSize} bytes -> ${out}`);
+    console.log(`${globals.length} globals, ${nStructs} structs, ${memSize} bytes -> ${out}`);
 }
 if (process.argv[1] && /cgen.ts$/.test(process.argv[1])) main();

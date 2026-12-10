@@ -58,9 +58,22 @@ export function setNearSegment(buf: ArrayBuffer) {
     dataSegBuf = buf;
     dataSegDv = new DataView(buf);
 }
+/**
+ * Far pointers as numbers (seg << 16 | off), for programs that register a
+ * resolver (F-117A). Without one, every number is a near pointer as before.
+ */
+let farResolver: ((seg: number, off: number) => [DataView, number]) | null = null;
+export function setFarResolver(r: ((seg: number, off: number) => [DataView, number]) | null) {
+    farResolver = r;
+}
+/** A far pointer number. */
+export const MK_FP = (seg: number, off: number): number => (((seg & 0xffff) << 16) | (off & 0xffff)) >>> 0;
 const strCache = new Map<string, DataView>();
 function loc(p: CPtr): [DataView, number] {
-    if (typeof p === 'number') return [dataSegDv!, p & 0xffff];
+    if (typeof p === 'number') {
+        if (farResolver && (p >>> 16) !== 0) return farResolver(p >>> 16, p & 0xffff);
+        return [dataSegDv!, p & 0xffff];
+    }
     if (Array.isArray(p) && 'base' in p) {
         const m = (p[0] as { mem?: { dv: DataView } } | undefined)?.mem;
         return [m ? m.dv : dataSegDv!, (p as { base: number }).base];
@@ -87,7 +100,10 @@ export function ptrBytes(p: any): [Uint8Array, number] {
 export function ptrAdd(p: number, bytes: number): number;
 export function ptrAdd(p: any, bytes: number): any;
 export function ptrAdd(p: any, bytes: number): any {
-    if (typeof p === 'number') return (p + bytes) & 0xffff;
+    if (typeof p === 'number') {
+        if (farResolver && (p >>> 16) !== 0) return ((p & 0xffff0000) | ((p + bytes) & 0xffff)) >>> 0;
+        return (p + bytes) & 0xffff;
+    }
     // pointers into the near data segment are kept as plain offsets
     if (ArrayBuffer.isView(p) && p.buffer === dataSegBuf) return (p.byteOffset + bytes) & 0xffff;
     if (!ArrayBuffer.isView(p) && typeof p === 'object' && !Array.isArray(p) && p.mem?.buf === dataSegBuf) return (p.o + bytes) & 0xffff;
@@ -101,6 +117,7 @@ export function ptrAdd(p: any, bytes: number): any {
     return new Uint8Array(dv.buffer, dv.byteOffset + o + bytes);
 }
 export function ptrDiff(a: CPtr, b: CPtr): number {
+    if (typeof a === 'number' && typeof b === 'number') return (a & 0xffff) - (b & 0xffff);
     const [da, oa] = loc(a), [, ob] = loc(b);
     void da;
     return oa - ob;

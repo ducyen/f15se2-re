@@ -243,6 +243,12 @@ class CParser extends Parser {
         if (this.is('void') && this.is(')', 1)) { this.next(); this.next(); return ps; }
         while (!this.is(')')) {
             if (this.is('...')) { this.next(); ps.push({ name: '...rest', type: T16 }); continue; }
+            // K&R: identifiers only, their types follow the parameter list
+            if (this.peek().t === 'id' && !this.isTypeStart() && (this.is(',', 1) || this.is(')', 1))) {
+                ps.push({ name: this.next().v, type: T16 });
+                if (this.is(',')) this.next();
+                continue;
+            }
             const b = this.cBase();
             if (!b) throw new Error(`param type expected near ${this.context()}`);
             const d = this.cDeclarator(b.t, true);
@@ -1048,7 +1054,29 @@ function parseUnit(file: string, typedefs: Map<string, Ty>): Unit {
     while (!p.eof()) {
         if (p.is(';')) { p.next(); continue; }
         if (p.is('enum') || (p.is('typedef') && p.is('enum', 1))) { p.enumDecl(); continue; }
-        if (p.is('typedef')) { while (!p.is(';')) p.next(); p.next(); continue; }
+        if (p.is('typedef')) {
+            // typedef T [far] *Name;  and  typedef R (far *Name)(...);  (a pointer: far ones are 32-bit)
+            const st = p.i;
+            const ts: Tok[] = [];
+            while (!p.is(';')) ts.push(p.next());
+            p.next();
+            const vs = ts.map(t => t.v);
+            const fnp = vs.indexOf('(');
+            if (fnp > 0 && vs[fnp + 1] !== undefined) {
+                const far = vs[fnp + 1] === 'far' || vs[fnp + 1] === 'FAR';
+                const name = ts.slice(fnp).find(t => t.t === 'id' && !['far', 'FAR'].includes(t.v));
+                if (name) typedefs.set(name.v, { k: 'prim', p: far ? 'u32' : 'u16' });
+            } else if (vs.includes('*') && ts[ts.length - 1].t === 'id') {
+                const q = new CParser(ts.slice(1), typedefs);
+                const b = q.cBase();
+                if (b) {
+                    const far = b.far || vs.includes('far') || vs.includes('FAR');
+                    typedefs.set(ts[ts.length - 1].v, { k: 'ptr', to: b.t as CType, far });
+                }
+            }
+            void st;
+            continue;
+        }
         if ((p.is('struct') || p.is('union')) && p.peek(1).t === 'id' && p.is('{', 2)) {
             const isUnion = p.is('union');
             p.next();
@@ -1075,6 +1103,19 @@ function parseUnit(file: string, typedefs: Map<string, Ty>): Unit {
             const d = p.cDeclarator(b.t);
             if (d.type.k === 'fn') {
                 const sig: FnSig = { name: d.name, ret: d.type.ret, params: d.fnParams ?? [], file: base, defined: false };
+                // K&R parameter declarations
+                while (!p.is('{') && !p.is(';') && !p.is(',') && !p.eof()) {
+                    const pb = p.cBase();
+                    if (!pb) throw new Error(`K&R parameter type expected near ${p.context()}`);
+                    for (;;) {
+                        const pd = p.cDeclarator(pb.t);
+                        const prm = sig.params.find(x => x.name === pd.name);
+                        if (prm) prm.type = pd.type.k === 'arr' ? { k: 'ptr', to: pd.type.of, far: false } : pd.type;
+                        if (p.is(',')) { p.next(); continue; }
+                        break;
+                    }
+                    p.eat(';');
+                }
                 if (p.is('{')) {
                     sig.defined = true;
                     const body = p.block();
@@ -1155,6 +1196,8 @@ function main() {
     let gl: Global[] = [];
     for (const f of dataFiles) gl = gl.concat(parseData(fs.readFileSync(f, 'latin1')));
     for (const g of gl) if (!globals.has(g.name) || g.init !== undefined) globals.set(g.name, g.type);
+    // globals typed by vgen.ts (F-117A: the data stays in the player's EXE)
+    if (process.env.C2TS_GLOBALS) for (const g of JSON.parse(fs.readFileSync(process.env.C2TS_GLOBALS, 'utf8')) as { name: string; type: CType }[]) globals.set(g.name, g.type);
     void defines;
     const typedefs = new Map<string, Ty>();
     // typedef names of structs (typedef struct { ... } Name;) registered by parseHeader
