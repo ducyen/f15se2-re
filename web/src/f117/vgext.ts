@@ -250,11 +250,13 @@ export function drawFlatHorizon(sky: number): void {
     m.setInt16(0x229f, y2, true);
     const maxX = Math.min(319, g(0x2293)), maxY = Math.min(199, g(0x2295));
     const n = gfx.getCurPageSeg(), page = gfx.pages[((n & 0xffff) - 0xa000) >> 12], layer = gfx.layers[((n & 0xffff) - 0xa000) >> 12];
+    const ox = gfx.blitOffset % 320, oy = Math.floor(gfx.blitOffset / 320);
     const dx = x1 - x2, dy = y1 - y2;
     const allSky = radius < 0;
     for (let y = 0; y <= maxY; y++) {
-        const row = y * 320;
-        for (let x = 0; x <= maxX; x++) {
+        const row = (y + oy) * 320 + ox;
+        if (y + oy > 199) break;
+        for (let x = 0; x <= maxX && x + ox < 320; x++) {
             const s = dx || dy ? (x - x1) * dy - (y - y1) * dx > 0 : allSky;
             page[row + x] = s ? sky : 0x78;
             layer[row + x] = LAYER_PAGE;
@@ -285,7 +287,8 @@ export function sub_82e9(): void {
 export const sub_f384 = todo('sub_f384');
 /** 1001:024c: fill the inclusive rectangle on desc[0]'s page in desc[2]'s colour (the span tables 0x22a1/0x2459). */
 export function sub_1001_024c(desc: CPtr, x1: number, y1: number, x2: number, y2: number): void {
-    gfx.fillSpanRect(paramBlock(desc), i16(x1), i16(y1), i16(x2), i16(y2));
+    const ox = gfx.blitOffset % 320, oy = Math.floor(gfx.blitOffset / 320);
+    gfx.fillSpanRect(paramBlock(desc), i16(x1) + ox, i16(y1) + oy, i16(x2) + ox, i16(y2) + oy);
 }
 /** 1001:032a: the line clipRect[0],[2] - clipRect[1],[3], clipped, in the current colour and page. */
 export function sub_1001_032a(): void {
