@@ -211,7 +211,8 @@ export function readFile(name_: any = 0, buf: any = 0): number {
     return i16(count);
 }
 
-export function startAnim(page: number = 0, frames: any = 0, script: any = 0, count: number = 0): number {
+/** frames and script are near addresses (DGROUP offsets): they are kept in 16-bit fields. */
+export function startAnim(page: number = 0, frames: number = 0, script: number = 0, count: number = 0): number {
     page = u8(page);
     count = u8(count);
     if (D.animLeft) {

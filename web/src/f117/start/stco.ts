@@ -103,7 +103,7 @@ export async function coOffice(): Promise<number> {
             hideCursor();
             (await saveRoster(0));
             if (D.coChanged) {
-                startAnim(4, D.coAnimFrames, D.coAnimScriptOut, 7);
+                startAnim(4, ADDR.coAnimFrames, ADDR.coAnimScriptOut, 7);
             }
             i = i16(0);
             do {
@@ -192,7 +192,7 @@ export function clearCoText(): void {
 
 export function coShowText(s: any = 0): void {
     if (D.coChanged === 0) {
-        startAnim(4, D.coAnimFrames, D.coAnimScriptIn, 9);
+        startAnim(4, ADDR.coAnimFrames, ADDR.coAnimScriptIn, 9);
     } else {
         drv_6a8a(4, 0xba, 0x68, 1, 0, 0x68, 0x86, 0x60);
         D.textCtx.fc = 4;
