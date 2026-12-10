@@ -759,7 +759,7 @@ export class DataSegment extends Struct {
     /** neighborGridX @0x4cc */
     get neighborGridX(): Int16Array { return this.view('neighborGridX', Int16Array, 1228, 9); }
     /** neighborGridY @0x4de */
-    get neighborGridY(): Int16Array { return this.view('neighborGridY', Int16Array, 1246, 9); }
+    get neighborGridY(): Int16Array { return this.view('neighborGridY', Int16Array, 1246, 11); }
     /** neighborLut @0x4f4 */
     get neighborLut(): Int16Array { return this.view('neighborLut', Int16Array, 1268, 32134); }
     /** lodObjectCount @0x4fa */
@@ -832,7 +832,7 @@ export class DataSegment extends Struct {
     get viewCenterY(): number { return this.dv.getInt16(3360, true); }
     set viewCenterY(v: number) { this.dv.setInt16(3360, v, true); }
     /** sphereRingTable @0xd22 */
-    get sphereRingTable(): Int16Array { return this.view('sphereRingTable', Int16Array, 3362, 16); }
+    get sphereRingTable(): Int16Array { return this.view('sphereRingTable', Int16Array, 3362, 18); }
     /** horizonColor @0xd47 */
     get horizonColor(): number { return this.dv.getUint8(3399); }
     set horizonColor(v: number) { this.dv.setUint8(3399, v); }
@@ -854,7 +854,7 @@ export class DataSegment extends Struct {
     get clipMaxY(): number { return this.dv.getInt16(8853, true); }
     set clipMaxY(v: number) { this.dv.setInt16(8853, v, true); }
     /** clipRect @0x2299 */
-    get clipRect(): Int16Array { return this.view('clipRect', Int16Array, 8857, 4); }
+    get clipRect(): Int16Array { return this.view('clipRect', Int16Array, 8857, 456); }
     /** byte_262a @0x262a */
     get byte_262a(): number { return this.dv.getUint8(9770); }
     set byte_262a(v: number) { this.dv.setUint8(9770, v); }
@@ -880,7 +880,7 @@ export class DataSegment extends Struct {
     get byte_2ca1(): number { return this.dv.getInt8(11425); }
     set byte_2ca1(v: number) { this.dv.setInt8(11425, v); }
     /** joyAxes @0x2cd2 */
-    get joyAxes(): Uint8Array { return this.view('joyAxes', Uint8Array, 11474, 2); }
+    get joyAxes(): Uint8Array { return this.view('joyAxes', Uint8Array, 11474, 54); }
     /** strAdvPic @0x2d08 */
     get strAdvPic(): Int8Array { return this.view('strAdvPic', Int8Array, 11528, 54008); }
     /** strDecPoint @0x2d10 */

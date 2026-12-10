@@ -12,6 +12,8 @@ import { comm } from '../src/f117/start/comm';
 import { loadVgame, vgStart, vgStep } from '../src/f117/vgboot';
 import { timerTick } from '../src/f117/vgtimer';
 import { D } from '../src/f117/vgdata.generated';
+import { host } from '../src/egame/host';
+import { vgKeyScan } from '../src/f117/vgext';
 import { dataDir } from './headless';
 
 const dir = dataDir('F117_DATA_DIR');
@@ -26,11 +28,14 @@ vgStart();
 console.log('VGAME started: aircraftCount', D.aircraftCount);
 const frames = Number(process.argv[2] ?? 30);
 for (let f = 0; f < frames; f++) {
+    // F117_KEYS="frame:keyword,…": BIOS key words, F117_STICK="from:to:scan": a held stick key
+    for (const k of (process.env.F117_KEYS ?? '').split(',').filter(Boolean)) { const [fr, kw] = k.split(':').map(Number); if (fr === f) host.keyQueue.push(kw); }
+    if (process.env.F117_STICK) { const [a, z, sc] = process.env.F117_STICK.split(':').map(Number); if (f === a) vgKeyScan(sc); if (f === z) vgKeyScan(sc | 0x80); }
     for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
     // F117_CLEARVIEW: a black view (the 3D world is not drawn yet), to see the HUD
     if (process.env.F117_CLEARVIEW) { const { gfx } = await import('../src/c/gfx'); gfx.pages[1].fill(0, 0, D.viewHeight * 320); }
     const more = vgStep();
-    if (f % 10 === 0 || !more) console.log(`#${f} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} spd ${D.ourSpeed}`);
+    if (f % 10 === 0 || !more) console.log(`#${f} ri ${D.rollInput} pi ${D.pitchInput} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} pitch ${D.ourPitch} spd ${D.ourSpeed} sx ${D.startX} sz ${D.startZ} st ${D.statusFlags} w3660 ${D.word_3660}`);
     if (!more) break;
 }
 

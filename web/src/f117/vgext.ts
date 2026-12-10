@@ -214,7 +214,11 @@ export const drv_2eb = (_button: number) => 0;
 export const drv_313 = (_op: number, ..._args: number[]) => 0;
 
 // ---------------------------------------------------------------- far library (assembly in the original)
-export const fixedMulQ14 = (a: number, b: number) => i16((i16(a) * i16(b)) >> 14);
+/** 109d:0006: (a*b) >> 15, rounded by bit 14 (the name is historical: it is a Q15 multiply). */
+export const fixedMulQ14 = (a: number, b: number) => {
+    const p = i16(a) * i16(b);
+    return i16((p >> 15) + ((p >> 14) & 1));
+};
 export const buildInverseRotationMatrix = todo('buildInverseRotationMatrix');
 export const drawFlatHorizon = todo('drawFlatHorizon');
 export const drawFlatShape = todo('drawFlatShape');

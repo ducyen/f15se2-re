@@ -107,6 +107,15 @@ function main() {
             const n = Math.floor((0x10000 - a) / es);
             t = { ...t, n: Math.max(1, t.of.k === 'struct' ? Math.min(n, 2048) : n) };
         }
+        // arrays of scalars that the code indexes past their declared end (joyAxes[2] is
+        // read as joyAxes[4], [5], the keyboard stick): the view reaches the next name
+        else if (t.k === 'arr' && t.of.k !== 'struct' && t.of.k !== 'arr') {
+            try {
+                const es = sizeOf(t.of);
+                const room = Math.floor((nextAddr(a) - a) / es);
+                if (room > t.n) t = { ...t, n: room };
+            } catch { /* left as declared */ }
+        }
         try {
             sizeOf(t);
         } catch (e) {
