@@ -14,6 +14,7 @@ import { buildTargetList } from './stbrief';
 import { missionGenerate, exportWorldToComm } from './stgen';
 import { initPilot, initProgram, initWeapons } from './stmain';
 import { copyStruct } from '../../c/cstd';
+import { pageSeg } from '../../c/gfx';
 import { drv_6b11 } from './stext';
 
 /** Load START.EXE's data segment and make START the running program (a fresh COMM block). */
@@ -40,6 +41,9 @@ export function startAutoMission(): number {
     comm.commData.field22 = 1;
     // the detail level VGAME reads (its commData->unk2e[4]): F117.COM leaves 3 on VGA
     comm.commData.unk32 = 3;
+    // +0x20, VGAME's gfxInitResult: the segment of the third graphics page (the cockpit
+    // picture, also the source of the cockpit sprites such as the canopy corners)
+    new DataView(comm.commData.unk20.buffer, comm.commData.unk20.byteOffset, 2).setUint16(0, pageSeg(2), true);
     initProgram();
     initPilot();
     initWeapons();
