@@ -17,6 +17,7 @@ import { farPtr } from './farmem';
 import { decodePic } from '../data/pic';
 import { mem as vgMem } from './vgdata.generated';
 import { drawHud, hudLayout, hudSetup } from './vghud';
+import { zoomMapIn } from './vgmfd';
 
 /** Variables that live outside the near data segment. */
 export const X = {
@@ -199,9 +200,9 @@ export function drv_287(p: CPtr) {
 /** 0x4d getModeFlag */
 export const drv_296 = () => 1;
 /** 0x4e (page, x, y, w, h) */
-export const drv_29b = todo('drv_29b (slot 0x4e)');
+export const drv_29b = (_page: number, _x: number, _y: number, _w: number, _h: number) => 0;
 /** 0x4f */
-export const drv_2a0 = todo('drv_2a0 (slot 0x4f)');
+export const drv_2a0 = noop;
 /** 0x5b */
 export const drv_2dc = todo('drv_2dc (slot 0x5b)');
 /** 0x5c getKey */
@@ -220,7 +221,46 @@ export const fixedMulQ14 = (a: number, b: number) => {
     return i16((p >> 15) + ((p >> 14) & 1));
 };
 export const buildInverseRotationMatrix = todo('buildInverseRotationMatrix');
-export const drawFlatHorizon = todo('drawFlatHorizon');
+/**
+ * 1001:0006 drawFlatHorizon (the lowest detail): the horizon line from the sphere terms
+ * (sphereRadius/DistZ/Pitch/Roll, set by buildRotationMatrix) as in the original, its ends
+ * left in clipRect like the original's; then, in place of the span fill, each pixel of the
+ * view (0..clipMaxX, 0..clipMaxY on the current page) takes the sky colour on the up side
+ * of the line and 0x78 on the other. An interim for the three.js view.
+ */
+export function drawFlatHorizon(sky: number): void {
+    const m = vgMem.dv;
+    const g = (o: number) => m.getInt16(o, true);
+    m.setUint8(0xd46, sky);
+    const negP = -g(0x498a);
+    m.setInt16(0xd44, negP, true);
+    const radius = g(0x4986), distZ = g(0x4988), roll = g(0x498c);
+    let scale = distZ > 0x1f0b ? i16(Math.trunc((radius * 256) / distZ)) : 0x3ff;
+    if (m.getUint8(0x433a)) scale = i16(scale << m.getUint8(0x433a));
+    if (m.getUint8(0x294b)) scale >>= 1;
+    const cx = g(0xd1e), cy = g(0xd20), cx2 = i16(cx << 1);
+    const r = (v: number) => Math.floor(v / 32768 + 0.5); // the high word of v<<1, rounded
+    const p1 = scale * negP, p2 = cx2 * roll, u1 = scale * roll, u2 = cx2 * negP;
+    const x1 = i16(r(p2 - p1) + cx), x2 = i16(cx - r(p1 + p2));
+    const h = r(u2 - u1), h2 = r(u1 + u2);
+    const y2 = i16(h - (h >> 2) + cy), y1 = i16(cy - (h2 - (h2 >> 2)));
+    m.setInt16(0x2299, x1, true);
+    m.setInt16(0x229b, x2, true);
+    m.setInt16(0x229d, y1, true);
+    m.setInt16(0x229f, y2, true);
+    const maxX = Math.min(319, g(0x2293)), maxY = Math.min(199, g(0x2295));
+    const n = gfx.getCurPageSeg(), page = gfx.pages[((n & 0xffff) - 0xa000) >> 12], layer = gfx.layers[((n & 0xffff) - 0xa000) >> 12];
+    const dx = x1 - x2, dy = y1 - y2;
+    const allSky = radius < 0;
+    for (let y = 0; y <= maxY; y++) {
+        const row = y * 320;
+        for (let x = 0; x <= maxX; x++) {
+            const s = dx || dy ? (x - x1) * dy - (y - y1) * dx > 0 : allSky;
+            page[row + x] = s ? sky : 0x78;
+            layer[row + x] = LAYER_PAGE;
+        }
+    }
+}
 export const drawFlatShape = todo('drawFlatShape');
 export const drawPolygonOutline = todo('drawPolygonOutline');
 export const drawShapeAt = todo('drawShapeAt');
@@ -230,10 +270,28 @@ export const setFadeSteps = (n: number) => {
     host.fadeSteps = n;
 };
 export const sub_01b7 = todo('sub_01b7');
-export const sub_82e9 = todo('sub_82e9');
+/** 0x82e9: the map MFD's window (word_deda off, the map rectangle, 0x98ca/0x98cc its size), then zoomMapIn. */
+export function sub_82e9(): void {
+    const m = vgMem.dv;
+    m.setInt16(0xdeda, 0, true);
+    m.setInt16(0xde94, 0x4a, true); // mapLeft
+    m.setInt16(0xe302, 0x96, true); // mapRight
+    m.setInt16(0xde96, 0x6e, true); // mapTop
+    m.setInt16(0xe444, 0xa9, true); // mapBottom
+    m.setInt16(0x98ca, 0x4d, true);
+    m.setInt16(0x98cc, 0x3c, true);
+    zoomMapIn();
+}
 export const sub_f384 = todo('sub_f384');
-export const sub_1001_024c = todo('sub_1001_024c');
-export const sub_1001_032a = todo('sub_1001_032a');
+/** 1001:024c: fill the inclusive rectangle on desc[0]'s page in desc[2]'s colour (the span tables 0x22a1/0x2459). */
+export function sub_1001_024c(desc: CPtr, x1: number, y1: number, x2: number, y2: number): void {
+    gfx.fillSpanRect(paramBlock(desc), i16(x1), i16(y1), i16(x2), i16(y2));
+}
+/** 1001:032a: the line clipRect[0],[2] - clipRect[1],[3], clipped, in the current colour and page. */
+export function sub_1001_032a(): void {
+    const m = vgMem.dv, w = (o: number) => m.getInt16(0x2299 + o * 2, true);
+    gfx.drawLineClipped(w(0), w(2), w(1), w(3), 319, 199);
+}
 export const sub_1001_0504 = todo('sub_1001_0504');
 export const sub_1001_051f = todo('sub_1001_051f');
 export const sub_1001_06a0 = todo('sub_1001_06a0');
