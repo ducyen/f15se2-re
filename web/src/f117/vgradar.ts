@@ -29,7 +29,7 @@ export function radarSignal(x: number = 0, z: number = 0, alt: number = 0, type:
     range = u16((u16(sub_c987(dxa = i16(D.ourX - x), dz = i16(D.ourZ - z)))) >> 6);
     signal = i16(i16(idiv(((D.radarTypes[type].range) - range) * ((D.radarCover[(((u16(D.ourZ)) >> 11) << 4) + ((u16(D.ourX)) >> 11)] & 0xc) * (((D.skillLevel * 2) + D.radarTypes[type].power) + 1)), D.radarTypes[type].range)));
     bearing = i16(sub_c9d6(dxa, -dz));
-    aspect = i16(i8(abs(bearing - D.ourHead) >> 8));
+    aspect = i16(i8(abs(i16(bearing - D.ourHead)) >> 8));
     if (aspect > 0x40) {
         aspect = i16(0x80 - aspect);
     }

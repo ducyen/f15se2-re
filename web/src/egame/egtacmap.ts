@@ -122,7 +122,7 @@ export function renderHudFrame(unused: number = 0): void {
             if (D.g_autopilotAltitude !== 0) {
                 drawStringBothPages("AUTOPILOT", 236, 90, 0xf);
             }
-            waypointMarkerX = i16(clampRange((idiv((D.g_waypointBearing - D.g_ourHead) >> 6, 3)) + 159, 89, 229));
+            waypointMarkerX = i16(clampRange((idiv(i16(D.g_waypointBearing - D.g_ourHead) >> 6, 3)) + 159, 89, 229));
             setDrawColor(0xb);
             drawViewportLine(waypointMarkerX - 2, 15, waypointMarkerX, 17);
             drawViewportLine(waypointMarkerX, 17, waypointMarkerX + 2, 15);

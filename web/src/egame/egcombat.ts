@@ -168,7 +168,7 @@ export function updateThreatTargeting(): void {
                 aimY = i16(D.g_acqAimY);
                 scan = i16(1);
                 do {
-                    if (((D.mapEvents[scan].type === 1) && (mode <= 0)) || ((D.mapEvents[scan].type === 2) && (((mode === 1) || (mode === 2)) || ((mode === 3) && ((-((D.g_missionStatus * 12) - 0x40)) > abs(abs((aimY - D.g_ourHead) >> 8) - 0x40)))))) {
+                    if (((D.mapEvents[scan].type === 1) && (mode <= 0)) || ((D.mapEvents[scan].type === 2) && (((mode === 1) || (mode === 2)) || ((mode === 3) && ((-((D.g_missionStatus * 12) - 0x40)) > abs(abs(i16(aimY - D.g_ourHead) >> 8) - 0x40)))))) {
                         acq = i16(samCanAcquireTarget(slot, D.mapEvents[scan].mapX, D.mapEvents[scan].mapY, D.g_viewZ, mode));
                         if (acq !== 0) {
                             aimY = i16(acq);
@@ -433,7 +433,7 @@ export function samCanAcquireTarget(slot: number = 0, targetX: number = 0, targe
         return i16(0);
     }
     if (mode === 0) {
-        if (abs(D.g_projectiles[slot].worldX - D.g_ourHead) > 0x2000) {
+        if (abs(i16(D.g_projectiles[slot].worldX - D.g_ourHead)) > 0x2000) {
             return i16(0);
         }
     }
@@ -441,7 +441,7 @@ export function samCanAcquireTarget(slot: number = 0, targetX: number = 0, targe
         D.g_acqRange = range;
         return i16(1);
     }
-    bearDiff = i16(abs(D.g_projectiles[slot].worldX - D.g_ourHead));
+    bearDiff = i16(abs(i16(D.g_projectiles[slot].worldX - D.g_ourHead)));
     if (abs(bearDiff - 0x4000) >= (0x2000 - (D.g_missionStatus * 2048))) {
         D.g_acqRange = range;
         return i16(1);

@@ -390,7 +390,7 @@ export function drawHudWorldOverlay(): void {
                 for (D.word_b28c = i = i16(0); i < 2; i = i16(i + 1)) {
                     if (((D.missionTargets[i].unk0 === 1) && (D.missionTargets[i].obj === tgt)) && (!(D.worldObjects[tgt].flags & 0x80))) {
                         dist = i16(objectRange(tgt));
-                        if ((((abs(D.targetBearing - D.ourHead) >> 4) + (abs((sub_c9d6(-((u16(D.ourAlt)) >> 5), dist) - D.ourPitch) + 0x6ef) >> 4)) + dist) < ((4 - D.skillLevel) << 7)) {
+                        if ((((abs(i16(D.targetBearing - D.ourHead)) >> 4) + (abs((sub_c9d6(-((u16(D.ourAlt)) >> 5), dist) - D.ourPitch) + 0x6ef) >> 4)) + dist) < ((4 - D.skillLevel) << 7)) {
                             D.word_b28c = D.word_b28c | (i + 1);
                         }
                     }

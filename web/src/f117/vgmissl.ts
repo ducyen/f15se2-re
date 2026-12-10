@@ -32,7 +32,7 @@ export function missileSeesTarget(idx: number = 0, x: number = 0, z: number = 0,
         }
         return i16(0);
     }
-    if ((kind === 0) && (abs(D.missiles[idx].heading - D.ourHead) > 0x2000)) {
+    if ((kind === 0) && (abs(i16(D.missiles[idx].heading - D.ourHead)) > 0x2000)) {
         return i16(0);
     }
     D.seekerRange = distg;
@@ -435,7 +435,7 @@ export function updatePanel(): void {
                         showMessage(D.messageBuf);
                     }
                     D.waypointBearing = sub_c9d6(dx, -dz);
-                    posg = i16(clampRange((idiv((D.waypointBearing - D.ourHead) >> 6, 3)) + 0x9f, 0x59, 0xe5));
+                    posg = i16(clampRange((idiv(i16(D.waypointBearing - D.ourHead) >> 6, 3)) + 0x9f, 0x59, 0xe5));
                     setMfdColor(11);
                     if (D.byte_294a === 2) {
                         drawMfdLine(posg, 0x11, posg, 0x11);
@@ -449,7 +449,7 @@ export function updatePanel(): void {
             } else {
                 if (!(D.word_3632 & 8)) {
                     D.waypointBearing = sub_c9d6(at(Point16, ptrAdd(D.worldBlock2E6C, (D.targetsDone) * 4)).x - D.ourX, -(at(Point16, ptrAdd(D.worldBlock2E6C, (D.targetsDone) * 4)).y - D.ourZ));
-                    posg = i16(clampRange((idiv((D.waypointBearing - D.ourHead) >> 6, 7)) + 0x9f, 0x82, 0xbc));
+                    posg = i16(clampRange((idiv(i16(D.waypointBearing - D.ourHead) >> 6, 7)) + 0x9f, 0x82, 0xbc));
                     setMfdColor(11);
                     drawMfdLine(posg, 0x1b, posg, 0x1b);
                     drawMfdLine(posg - 1, 0x1c, posg + 1, 0x1c);
