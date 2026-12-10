@@ -32,11 +32,9 @@ for (let f = 0; f < frames; f++) {
     for (const k of (process.env.F117_KEYS ?? '').split(',').filter(Boolean)) { const [fr, kw] = k.split(':').map(Number); if (fr === f) host.keyQueue.push(kw); }
     for (const st of (process.env.F117_STICK ?? '').split(',').filter(Boolean)) { const [a, z, sc] = st.split(':').map(Number); if (f === a) vgKeyScan(sc); if (f === z) vgKeyScan(sc | 0x80); }
     for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
-    // F117_CLEARVIEW: a black view (the 3D world is not drawn yet), to see the HUD
+    // F117_CLEARVIEW: a black view, to see the HUD alone
     if (process.env.F117_CLEARVIEW) { const { gfx } = await import('../src/c/gfx'); gfx.pages[1].fill(0, 0, D.viewHeight * 320); }
     const more = vgStep();
-    if (f < 6) console.log("seg0", f, D.shapeSegs[0]);
-    if (f === 1) console.log("detail", D.detailLevel, "segs", D.shapeSegs[0], D.shapeSegs[1], D.shapeSegs[2], "mapCam", D.mapCamera);
     if (process.env.F117_STATS && f % 20 === 0) { const { shapeStats: s } = await import("../src/f117/vg3dx"); console.log("shapes", s.calls, s.drawn, [...s.segs].slice(0, 30).join(" ")); s.calls = s.drawn = 0; s.segs.clear(); }
     if (f % 10 === 0 || !more) console.log(`#${f} ri ${D.rollInput} pi ${D.pitchInput} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} pitch ${D.ourPitch} spd ${D.ourSpeed} sx ${D.startX} sz ${D.startZ} st ${D.statusFlags} w3660 ${D.word_3660}`);
     if (!more) break;
