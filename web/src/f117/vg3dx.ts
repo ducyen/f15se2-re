@@ -422,7 +422,38 @@ interface DrawCtx {
 const NEAR = 65536;
 
 function colorOf(ctx: DrawCtx, c: number): number {
-    return ru16(ctx.colors + 2 * c) & 0xff;
+    return ru16(ctx.colors + 2 * c);
+}
+/**
+ * 1359:01d4 (VGA setColor): the colour word; with a high byte 0xff a colour from 0xa0 up
+ * is darkened by objShade (0x4894), not below the start of its group of 16.
+ */
+function setColorWord(w: number): number {
+    let lo = w & 0xff;
+    const hi = (w >> 8) & 0xff;
+    if (hi === 0xff && lo >= 0xa0) {
+        const floor = lo & 0xf0;
+        lo = (lo - rb(OBJ_SHADE)) & 0xff;
+        if (lo <= floor) lo = floor;
+    }
+    gfx.setColor(lo);
+    return (hi << 8) | lo;
+}
+/**
+ * 1359:0af7 (VGA polygon fill) by the high byte: 0xff solid; 0xfe AND, 0xfd OR with the
+ * colour; 0xfc every other pixel (screen door); 0xfb nothing; below, a checkerboard of
+ * the two bytes (the high byte where page x and row differ in parity).
+ */
+function fillMode(w: number): ((old: number, x: number, y: number) => number) | null | false {
+    const lo = w & 0xff, hi = (w >> 8) & 0xff;
+    switch (hi) {
+    case 0xff: return null;
+    case 0xfe: return old => old & lo;
+    case 0xfd: return old => old | lo;
+    case 0xfc: return (_o, x, y) => ((x ^ y) & 1 ? lo : -1);
+    case 0xfb: return false;
+    default: return (_o, x, y) => ((x ^ y) & 1 ? hi : lo);
+    }
 }
 /** 127b6: perspective, or with word_7d5e set (the map views) the raw value shifted right by it */
 function project(v: number[]): [number, number] {
@@ -460,7 +491,7 @@ function drawList(ctx: DrawCtx, si: number): void {
         }
         if (op & 0x40) {
             const k = op & 0x1f;
-            gfx.setColor(colorOf(ctx, u8(si++)));
+            setColorWord(colorOf(ctx, u8(si++)));
             for (let i = 0; i < k; i++) drawEdge(ctx, u8(si++));
             continue;
         }
@@ -471,8 +502,14 @@ function drawList(ctx: DrawCtx, si: number): void {
         }
         const list: number[] = [];
         for (let i = 0; i < n; i++) list.push(u8(si++));
-        gfx.setColor(colorOf(ctx, u8(si++)));
-        fillFace(ctx, list);
+        const mode = fillMode(setColorWord(colorOf(ctx, u8(si++))));
+        if (mode === false) continue;
+        gfx.fillPixel = mode;
+        try {
+            fillFace(ctx, list);
+        } finally {
+            gfx.fillPixel = null;
+        }
     }
 }
 

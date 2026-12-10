@@ -51,6 +51,8 @@ export class Gfx {
     curPage = 1;
     displayPage = 1;
     fillColor = 0;
+    /** fillPolygon's pixel when set: (old pixel, page x, page y) -> new pixel, or -1 to leave it */
+    fillPixel: ((old: number, x: number, y: number) => number) | null = null;
     blitOffset = 0;
     /** Screen-shake countdown set by gfx_setDacAnimCount (hits, crashes), in timer ticks. */
     dacAnimCount = 0;
@@ -381,9 +383,15 @@ export class Gfx {
                 const a = Math.max(0, Math.round(xsAt[k])), b = Math.min(maxX, Math.round(xsAt[k + 1]));
                 const py = y + vy;
                 if (py < 0 || py > 199) continue;
+                const fp = this.fillPixel;
                 for (let x = a; x <= b; x++) {
                     const px = x + vx;
-                    if (px >= 0 && px <= 319) this.put(p, l, py * 320 + px, c);
+                    if (px < 0 || px > 319) continue;
+                    if (!fp) this.put(p, l, py * 320 + px, c);
+                    else {
+                        const v = fp(p[py * 320 + px], px, py);
+                        if (v >= 0) this.put(p, l, py * 320 + px, v);
+                    }
                 }
             }
         }

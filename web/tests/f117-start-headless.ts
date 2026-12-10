@@ -56,3 +56,13 @@ if (process.env.F117_PNG) {
         fs.writeFileSync(process.env.F117_PNG.replace(/\.png$/, `${n}.png`), encodePng(320 * k, h * k, out));
     }
 }
+// F117_DAC: the DAC around the ground bands and the colours used in the view's lower rows
+if (process.env.F117_DAC) {
+    const { gfx } = await import('../src/c/gfx');
+    const { dac } = await import('../src/f117/vgext');
+    const hex = (c: number) => `${c.toString(16)}:${[0, 1, 2].map(k => dac[c * 3 + k]).join(',')}`;
+    const used = new Map<number, number>();
+    for (let y = 60; y < 90; y++) for (let x = 0; x < 320; x++) { const c = gfx.pages[0][y * 320 + x]; used.set(c, (used.get(c) ?? 0) + 1); }
+    console.log('view rows 60-89:', [...used].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => `${hex(c)} x${n}`).join('  '));
+    console.log('0x70..0x7f:', Array.from({ length: 16 }, (_, i) => hex(0x70 + i)).join(' '));
+}
