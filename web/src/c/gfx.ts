@@ -25,6 +25,9 @@ export const LAYER_INSET = 2;
 export const pageSeg = (n: number) => 0xa000 + n * 0x1000;
 const segPage = (seg: number) => ((seg & 0xffff) - 0xa000) >> 12;
 
+/** complexRender's columns (x) and row ranges (low, high) for the full and half HUD, F-15's MGRAPHIC */
+export const COMPLEX_GEOM_F15 = [71, 248, 120, 200, 26, 26, 68, 68, 86, 86, 98, 98] as const;
+
 const FONT_HEIGHTS = [5, 8, 7, 6, 7, 6, 4, 0];
 const FONT_ROWSIZE = [5, 8, 0, 6, 7, 6, 0, 0];
 const FONT_BITMAPS: (Uint8Array | null)[] = [FONT0_BITMAPS, FONT1_BITMAPS, null, FONT3_BITMAPS, FONT4_BITMAPS, FONT5_BITMAPS, null, null];
@@ -308,10 +311,8 @@ export class Gfx {
     }
 
     // ---- HUD ladder column (slot 0x0b)
-    complexRender(bxArg: number, dxArg: number, cxArg: number, siArg: number) {
-        const GEOM = [71, 248, 120, 200, 26, 26, 68, 68, 86, 86, 98, 98];
+    complexRender(bxArg: number, dxArg: number, cxArg: number, siArg: number, GEOM: readonly number[] = COMPLEX_GEOM_F15, color = 0x0f) {
         const p = this.page, l = this.layer;
-        const color = 0x0f;
         const dir = siArg === 0 ? -1 : 1;
         const cl = cxArg & 0xff, dl = (dxArg << 24) >> 24;
         let bx = (bxArg - 1) & 0xffff;

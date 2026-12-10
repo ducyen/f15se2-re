@@ -38,7 +38,7 @@ const STRIP = 0x2976, CTB = 0x2a26, COLUMN = 0x2c2a, TAPE_CHAR = 0x2c2b, CURSOR 
 const ROLL_B = 0x2c90, ROLL_A = 0x2c98, COLOR = 0x2ca0, LADDER_COLOR = 0x2ca1;
 const CLIP_MAXX = 0x2293, CLIP_MAXY = 0x2295, LX1 = 0x2299, LX2 = 0x229b, LY1 = 0x229d, LY2 = 0x229f;
 const KNOTS = 0xb168, OUR_ALT = 0x2df6, OUR_HEAD = 0x2dee, OUR_PITCH = 0x2df0, OUR_ROLL = 0x2df2;
-const GEE_STR = 0x98d0, LADDER_ON = 0xe542, GFX_BUF = 0xe558, NIGHT = 0x43b0, TRIG = 0x264c, SIN = 0x2084;
+const GEE_STR = 0x98d0, LADDER_ON = 0xe542, GFX_BUF = 0xe558, DAY_MISSION = 0x43b0, TRIG = 0x264c, SIN = 0x2084;
 
 /** 109d:0090: the sine table with interpolation. */
 function sine(angle: number): number {
@@ -84,7 +84,7 @@ function clipLine() {
 export function hudSetup(): void {
     const g = uw(GFX_BUF);
     for (const s of [S0, S1, S2, S3]) setW(s, g);
-    const [c, c2] = w(NIGHT) ? [0x0a, 0x2f] : [0x0f, 0x07];
+    const [c, c2] = w(DAY_MISSION) ? [0x0a, 0x2f] : [0x0f, 0x07]; // green by day, white at night
     setW(T0 + 4, c);
     setW(T1 + 4, c);
     setW(T3 + 4, c);
@@ -120,8 +120,14 @@ export function hudLayout(): void {
     }
 }
 
-/** Slot 0x0c: the tape's tick column (F-15's slot 0x0b in gfx). */
-const tapeColumn = (si: number) => gfx.complexRender(uw(RENDER_X), b(RENDER_MODE), b(HALF), si);
+/**
+ * Slot 0x0c: the tape's tick column (F-15's slot 0x0b in gfx). F-117A's MGRAPHIC has its own
+ * row ranges and draws in its current colour (driver byte 0x1866) where F-15's draws 0x0f.
+ * Which call leaves that colour before the speed tape is not traced yet (the panel's last
+ * setColor here is the waypoint marker's cyan); the original's captures show the HUD colour.
+ */
+const GEOM_F117 = [71, 248, 120, 200, 22, 22, 34, 34, 82, 82, 74, 74] as const;
+const tapeColumn = (si: number) => gfx.complexRender(uw(RENDER_X), b(RENDER_MODE), b(HALF), si, GEOM_F117, b(COLOR));
 
 function speedTape() {
     const knots = uw(KNOTS);

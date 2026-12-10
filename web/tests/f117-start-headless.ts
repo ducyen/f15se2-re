@@ -23,6 +23,8 @@ loadStart(files);
 const code = startAutoMission();
 console.log(`START exit ${code.toString(16)}: theater ${comm.gameData.theater} targets`, SD.targets[0].targetIdx, SD.targets[1].targetIdx, 'types', SD.targets[0].missionType, SD.targets[1].missionType, 'start', SD.playerStartLoc);
 { const { conv, COMM_SEG } = await import('../src/f117/farmem'); const b = COMM_SEG * 16 + 0x7a; console.log('COMM world words', Array.from({ length: 6 }, (_, i) => conv[b + 2 * i] | (conv[b + 2 * i + 1] << 8))); }
+// F117_DAY: a day mission (START picks night most of the time)
+if (process.env.F117_DAY) comm.commData.nightMission = 0;
 loadVgame(files);
 vgStart();
 console.log('VGAME started: aircraftCount', D.aircraftCount);
@@ -65,4 +67,7 @@ if (process.env.F117_DAC) {
     for (let y = 60; y < 90; y++) for (let x = 0; x < 320; x++) { const c = gfx.pages[0][y * 320 + x]; used.set(c, (used.get(c) ?? 0) + 1); }
     console.log('view rows 60-89:', [...used].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => `${hex(c)} x${n}`).join('  '));
     console.log('0x70..0x7f:', Array.from({ length: 16 }, (_, i) => hex(0x70 + i)).join(' '));
+    const { D: VD } = await import("../src/f117/vgdata.generated");
+    const c = VD.ilsColor & 0xff, tri = (a: Uint8Array) => [a[c * 3], a[c * 3 + 1], a[c * 3 + 2]].join(",");
+    console.log("hud", c.toString(16), "night", VD.nightMission, "dac", tri(dac), "day", tri(VD.palDay), "nightPal", tri(VD.palNight), "dusk", tri(VD.mem.u8.subarray(0x194a)));
 }

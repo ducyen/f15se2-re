@@ -213,7 +213,19 @@ export function projectSceneObject(model: number, a: number, b: number, c: numbe
 export function drawFlatShape(shape: number, x: number, y: number, z: number, m: CPtr, camFlags: CPtr): void {
     const mm: number[] = [];
     for (let i = 0; i < 9; i++) mm.push(peek_i16(m, i * 2));
-    drawShape(shape & 0xffff, i16(x), i16(y), i16(z), mm, typeof camFlags === 'number' ? camFlags : MAP_CAMERA, true);
+    keepDriverColor(() => drawShape(shape & 0xffff, i16(x), i16(y), i16(z), mm, typeof camFlags === 'number' ? camFlags : MAP_CAMERA, true));
+}
+/**
+ * The engine's colour is its own (0x85d6), not the graphics driver's current colour
+ * (MGRAPHIC byte 0x1866, which e.g. the HUD's speed tape draws in): gfx's is put back.
+ */
+function keepDriverColor(f: () => void): void {
+    const saved = gfx.fillColor;
+    try {
+        f();
+    } finally {
+        gfx.fillColor = saved;
+    }
 }
 /** drawShapeAt: the same walk up to the plane tests (posVisibleFlag), nothing drawn. */
 export function drawShapeAt(shape: number, x: number, y: number, z: number, m: CPtr): void {
@@ -588,6 +600,8 @@ export function drawPolygonOutline(_sky: CPtr, n: number, pts: CPtr, color: numb
         xs.push(peek_i16(pts, i * 4));
         ys.push(peek_i16(pts, i * 4 + 2));
     }
-    gfx.setColor(color & 0xff);
-    gfx.fillPolygon(xs, ys, n, r16(0x2293), r16(0x2295));
+    keepDriverColor(() => {
+        gfx.setColor(color & 0xff);
+        gfx.fillPolygon(xs, ys, n, r16(0x2293), r16(0x2295));
+    });
 }
