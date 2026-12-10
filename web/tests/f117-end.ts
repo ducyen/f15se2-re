@@ -108,7 +108,7 @@ if (process.env.F117_START) {
     const startFrames = Number(process.env.F117_START_FRAMES ?? 300);
     taken.length = 0;
     let sf = 0;
-    const done = () => { if (taken.length) { const t = [...taken]; montage(); fs.renameSync(path.join(out, 'f117-end-montage.png'), path.join(out, 'f117-end-start-montage.png')); taken.length = 0; void t; } };
+    const done = () => { const r = host.files!.get("ROSTER.FIL"), pv = new DataView(r.buffer, r.byteOffset), cp = pv.getUint16(0, true), po = 2 + cp * 0x50; console.log(`roster: pilot ${cp} sorties ${pv.getInt16(po + 0x36, true)} score ${pv.getInt32(po + 0x32, true)} theater ${pv.getInt16(po + 0x38, true)}`); if (taken.length) { const t = [...taken]; montage(); fs.renameSync(path.join(out, 'f117-end-montage.png'), path.join(out, 'f117-end-start-montage.png')); taken.length = 0; void t; } };
     startHost.frame = async () => {
         sf++;
         for (const [f, kw] of keys) if (f === sf) host.keyQueue.push(kw);

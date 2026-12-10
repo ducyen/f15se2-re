@@ -34,8 +34,10 @@ export function loadStart(files: GameFiles, fresh = true): void {
 
 /** What F117.COM leaves in COMM and the BIOS area before running START. */
 function f117com(resume: boolean): void {
-    // 0:4F2: set on a return from a mission (the roster's current pilot is kept)
-    conv[0x4f2] = resume ? 1 : 0;
+    // 0:4F2: 1 when the game starts (initPilot takes the current pilot from the roster and
+    // the roster screen comes first, then clears it); 0 on a return from a mission, when
+    // initPilot keeps the gameData END left in COMM: pilots[pilotIdx] = *gameData, saved
+    conv[0x4f2] = resume ? 0 : 1;
     comm.commData.field22 = 1;
     // a mouse driver was found (bit 1; bit 0 is the joystick): START's menus follow the mouse
     comm.commData.inputFlags |= 2;
@@ -68,8 +70,8 @@ export async function runStart(resume: boolean): Promise<number> {
  * Returns START's exit code (0xc, or 0xd when the mission starts on a carrier).
  */
 export async function startAutoMission(): Promise<number> {
-    // as on a return from a mission: the roster's current pilot flies
-    f117com(true);
+    // as when the game starts: the roster's current pilot flies
+    f117com(false);
     initProgram();
     (await initPilot());
     initWeapons();
