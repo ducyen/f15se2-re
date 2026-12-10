@@ -197,7 +197,7 @@ export function findNearestTileObject(worldX: number = 0, worldY: number = 0): a
         }
     }
     if (D.nearestTile.dist !== 0x7fff) {
-        return D.nearestTile;
+        return ADDR.nearestTile; // its near address, as the C returns &nearestTile (a struct here would be stored as 0)
     }
     return 0;
 }

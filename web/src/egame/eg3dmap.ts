@@ -83,7 +83,7 @@ export function findNearestTileObject(worldX: number = 0, worldY: number = 0): a
         }
     }
     if (D.nearestTile.dist !== 0x7fff) {
-        return D.nearestTile;
+        return ADDR.nearestTile; // its near address, as the C returns &nearestTile (a struct here would be stored as 0)
     }
     return 0;
 }
@@ -93,7 +93,7 @@ export function addTileEntry(rec: any = 0, value: number = 0, tag: number = 0): 
     tag = i8(tag);
     at(TileObject, rec).shapeOff = value;
     at(TileObject, rec).flag = tag;
-    memcpy(D.g_dynTileEntries[D.g_tileEntryCount++], addrOf(rec, 'lod'), 8);
+    memcpy(D.g_dynTileEntries[D.g_tileEntryCount++], addrOf(at(TileObject, rec), 'lod'), 8);
     at(TileSceneObject, at(TileObject, rec).entry).shape = at(TileSceneObject, at(TileObject, rec).entry).shape | 0x80;
 }
 
