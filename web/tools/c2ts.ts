@@ -693,7 +693,7 @@ class FnEmitter {
         const innerT = this.typeOf(inner);
         if (inner.k === 'index' && innerT && innerT.k === 'arr' && this.isDirectArray(inner.a)) {
             const p = this.flatParts(inner);
-            return { base: p.base, idx: `(${p.idx}) * ${innerT.n} + ${this.ex(e.i)}` };
+            return { base: p.base, idx: `(${p.idx}) * ${innerT.n} + (${this.ex(e.i)})` };
         }
         return { base: inner, idx: this.ex(e.i) };
     }

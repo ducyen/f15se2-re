@@ -120,7 +120,7 @@ export function findTerrainOfType(type: number = 0): any {
         for (step = i16(levela = i16(1)); levela <= 2; levela = i16(levela + 1), step = i16(step + 3)) {
             for (gxj = i16(0); gxj < 0x100; gxj = i16(gxj + step)) {
                 for (gyi = i16(0); gyi < 0x100; gyi = i16(gyi + step)) {
-                    if (D.terrainGrid[(15 - (gyi >> 4)) * 16 + gxj >> 4] & 3) {
+                    if (D.terrainGrid[(15 - (gyi >> 4)) * 16 + (gxj >> 4)] & 3) {
                         continue;
                     }
                     celll = i16(-1);

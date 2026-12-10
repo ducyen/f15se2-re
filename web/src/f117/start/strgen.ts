@@ -92,7 +92,7 @@ export function runGenerator(): void {
             } else if (randYn > 0x77bf) {
                 randYn = i16(0x77bf);
             }
-        } while (D.terrainGrid[(randYn >> 11) * 16 + randIdxb >> 11] & 3);
+        } while (D.terrainGrid[(randYn >> 11) * 16 + (randIdxb >> 11)] & 3);
         obj2 = D.worldObjects[D.targets[1].targetIdx = findOrPlaceItem(randIdxb, randYn, 2)];
         if (D.targets[1].targetIdx === (-1)) {
             ok = i8(0);
