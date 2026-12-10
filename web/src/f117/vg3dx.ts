@@ -424,9 +424,22 @@ const NEAR = 65536;
 function colorOf(ctx: DrawCtx, c: number): number {
     return ru16(ctx.colors + 2 * c) & 0xff;
 }
+/** 127b6: perspective, or with word_7d5e set (the map views) the raw value shifted right by it */
 function project(v: number[]): [number, number] {
+    const w = rb(ALL_PLANES);
+    if (w) {
+        const sh = (x: number) => {
+            const hi = i16(Math.floor(x / 65536));
+            if (w < 16) return i16(hi << (16 - w));
+            const s = w & 15;
+            return s ? (hi >> s) + ((hi >> (s - 1)) & 1) : hi;
+        };
+        return [r16(0xd1e) + sh(v[0]), r16(0xd20) + sh(v[1])];
+    }
     return [r16(0xd1e) + Math.trunc((256 * v[0]) / v[2]), r16(0xd20) + Math.trunc((256 * v[1]) / v[2])];
 }
+/** the near plane, none in the map views */
+const near = () => (rb(ALL_PLANES) ? -Infinity : NEAR);
 function drawList(ctx: DrawCtx, si: number): void {
     const { u8 } = ctx;
     for (let guard = 0; guard < 4096; guard++) {
@@ -468,9 +481,10 @@ function drawEdge(ctx: DrawCtx, e: number): void {
     if (!ed) return;
     let a = ctx.verts[ed[0]], b = ctx.verts[ed[1]];
     if (!a || !b) return;
-    if (a[2] < NEAR && b[2] < NEAR) return;
-    if (a[2] < NEAR) a = cut(a, b);
-    else if (b[2] < NEAR) b = cut(b, a);
+    const n = near();
+    if (a[2] < n && b[2] < n) return;
+    if (a[2] < n) a = cut(a, b);
+    else if (b[2] < n) b = cut(b, a);
     const p = project(a), q = project(b);
     gfx.drawLineClipped(p[0], p[1], q[0], q[1], r16(0x2293), r16(0x2295));
 }
@@ -511,12 +525,13 @@ function fillFace(ctx: DrawCtx, list: number[]): void {
         return;
     }
     // clip at the near plane
+    const n = near();
     const pts: number[][] = [];
     for (let i = 0; i < loop.length; i++) {
         const a = ctx.verts[loop[i]], b = ctx.verts[loop[(i + 1) % loop.length]];
         if (!a || !b) return;
-        if (a[2] >= NEAR) pts.push(a);
-        if ((a[2] >= NEAR) !== (b[2] >= NEAR)) pts.push(a[2] < NEAR ? cut(a, b) : cut(b, a));
+        if (a[2] >= n) pts.push(a);
+        if ((a[2] >= n) !== (b[2] >= n)) pts.push(a[2] < n ? cut(a, b) : cut(b, a));
     }
     if (pts.length === 0) return;
     const xs: number[] = [], ys: number[] = [];
