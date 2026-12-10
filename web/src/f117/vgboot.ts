@@ -18,6 +18,7 @@ import { drawStoresCounts } from './vgpanel';
 import { drawAttitudeBall } from './vgsphere';
 import { renderMainView, updateFlight, updateWorld } from './vgview';
 import { saveWorldState } from './vgworld';
+import { setEngineImage } from './vg3dx';
 import { cancelKeyWait, gfx_initOverlay, serviceKeyWait, setFadeSteps, sub_10a8_0000, vgKeyReset } from './vgext';
 
 /** DGROUP's paragraph: MSC's start-up loads it (mov di, DGROUP) in its first instructions. */
@@ -35,6 +36,7 @@ export function loadVgame(files: GameFiles): void {
     const dg = findDgroup(img, exeEntry(b));
     activateProgram(mem, dg);
     loadDataSegment(img, dg);
+    setEngineImage(img);
 }
 
 /** main() up to the flight loop (and runGameSession's set-up). */

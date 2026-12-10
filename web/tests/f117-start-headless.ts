@@ -30,11 +30,14 @@ const frames = Number(process.argv[2] ?? 30);
 for (let f = 0; f < frames; f++) {
     // F117_KEYS="frame:keyword,…": BIOS key words, F117_STICK="from:to:scan": a held stick key
     for (const k of (process.env.F117_KEYS ?? '').split(',').filter(Boolean)) { const [fr, kw] = k.split(':').map(Number); if (fr === f) host.keyQueue.push(kw); }
-    if (process.env.F117_STICK) { const [a, z, sc] = process.env.F117_STICK.split(':').map(Number); if (f === a) vgKeyScan(sc); if (f === z) vgKeyScan(sc | 0x80); }
+    for (const st of (process.env.F117_STICK ?? '').split(',').filter(Boolean)) { const [a, z, sc] = st.split(':').map(Number); if (f === a) vgKeyScan(sc); if (f === z) vgKeyScan(sc | 0x80); }
     for (let i = 0; i < Math.max(1, D.frameSyncWait); i++) timerTick();
     // F117_CLEARVIEW: a black view (the 3D world is not drawn yet), to see the HUD
     if (process.env.F117_CLEARVIEW) { const { gfx } = await import('../src/c/gfx'); gfx.pages[1].fill(0, 0, D.viewHeight * 320); }
     const more = vgStep();
+    if (f < 6) console.log("seg0", f, D.shapeSegs[0]);
+    if (f === 1) console.log("detail", D.detailLevel, "segs", D.shapeSegs[0], D.shapeSegs[1], D.shapeSegs[2], "mapCam", D.mapCamera);
+    if (process.env.F117_STATS && f % 20 === 0) { const { shapeStats: s } = await import("../src/f117/vg3dx"); console.log("shapes", s.calls, s.drawn, [...s.segs].slice(0, 30).join(" ")); s.calls = s.drawn = 0; s.segs.clear(); }
     if (f % 10 === 0 || !more) console.log(`#${f} ri ${D.rollInput} pi ${D.pitchInput} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} pitch ${D.ourPitch} spd ${D.ourSpeed} sx ${D.startX} sz ${D.startZ} st ${D.statusFlags} w3660 ${D.word_3660}`);
     if (!more) break;
 }
@@ -48,6 +51,10 @@ if (process.env.F117_PNG) {
         const buf = Buffer.alloc(320 * 200 * 3);
         const pg = gfx.pages[n];
         for (let i = 0; i < 64000; i++) for (let c = 0; c < 3; c++) buf[i * 3 + c] = (dac[pg[i] * 3 + c] * 255 / 63) | 0;
-        fs.writeFileSync(process.env.F117_PNG.replace(/\.png$/, `${n}.png`), encodePng(320, 200, buf));
+        // F117_SCALE=k: k times larger, F117_CROP=h: only the top h rows
+        const k = Number(process.env.F117_SCALE ?? 1), h = Number(process.env.F117_CROP ?? 200);
+        const out = Buffer.alloc(320 * k * h * k * 3);
+        for (let y = 0; y < h * k; y++) for (let x = 0; x < 320 * k; x++) buf.copy(out, (y * 320 * k + x) * 3, (((y / k) | 0) * 320 + ((x / k) | 0)) * 3, (((y / k) | 0) * 320 + ((x / k) | 0)) * 3 + 3);
+        fs.writeFileSync(process.env.F117_PNG.replace(/\.png$/, `${n}.png`), encodePng(320 * k, h * k, out));
     }
 }

@@ -220,7 +220,6 @@ export const fixedMulQ14 = (a: number, b: number) => {
     const p = i16(a) * i16(b);
     return i16((p >> 15) + ((p >> 14) & 1));
 };
-export const buildInverseRotationMatrix = todo('buildInverseRotationMatrix');
 /**
  * 1001:0006 drawFlatHorizon (the lowest detail): the horizon line from the sphere terms
  * (sphereRadius/DistZ/Pitch/Roll, set by buildRotationMatrix) as in the original, its ends
@@ -263,11 +262,6 @@ export function drawFlatHorizon(sky: number): void {
         }
     }
 }
-export const drawFlatShape = todo('drawFlatShape');
-export const drawPolygonOutline = todo('drawPolygonOutline');
-export const drawShapeAt = todo('drawShapeAt');
-export const projectSceneObject = todo('projectSceneObject');
-export const transformAndCullObject = todo('transformAndCullObject');
 export const setFadeSteps = (n: number) => {
     host.fadeSteps = n;
 };
@@ -300,8 +294,6 @@ export const sub_1001_051f = todo('sub_1001_051f');
 export const sub_1001_06a0 = todo('sub_1001_06a0');
 export const sub_10a8_0c87 = todo('sub_10a8_0c87');
 export const sub_10a8_0ca8 = todo('sub_10a8_0ca8');
-export const sub_11eb_000c = todo('sub_11eb_000c');
-export const sub_11eb_0f9b = todo('sub_11eb_0f9b');
 
 // ---------------------------------------------------------------- pictures and the palette
 /** openBlitClosePic (d7f4): a PIC file decoded into a page. */
@@ -457,3 +449,9 @@ export function serviceKeyWait(): boolean {
 export function cancelKeyWait(): void {
     keyWait = null;
 }
+
+// ---------------------------------------------------------------- the 3D shape engine (./vg3dx.ts)
+export {
+    buildInverseRotationMatrix, drawFlatShape, drawPolygonOutline, drawShapeAt, projectSceneObject,
+    sub_11eb_000c, sub_11eb_0f9b, transformAndCullObject
+} from './vg3dx';

@@ -38,6 +38,8 @@ export function startAutoMission(): number {
     // mission, 0:4F2) and field22 set (left 0, START forces the training theater)
     conv[0x4f2] = 1;
     comm.commData.field22 = 1;
+    // the detail level VGAME reads (its commData->unk2e[4]): F117.COM leaves 3 on VGA
+    comm.commData.unk32 = 3;
     initProgram();
     initPilot();
     initWeapons();

@@ -1396,7 +1396,8 @@ export function insertDrawEntry(): void {
         }
         --D.drawCount;
     } else {
-        e = D.drawEntries[D.drawCount];
+        // a near pointer (sortedDraw holds them)
+        e = ADDR.drawEntries + D.drawCount * DrawEntry.SIZE;
     }
     at(DrawEntry, e).depth = D.objDepth >>> ((4 - D.curLod) << 1);
     if ((D.curLod === 2) && (D.objRenderMode === 5)) {
