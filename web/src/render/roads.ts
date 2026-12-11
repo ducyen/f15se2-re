@@ -15,6 +15,12 @@ import type { Edge, MeshBody, Prim, Vertex } from '../model/shape';
 /** Road width in world units (about 8 m at 1 unit per foot). */
 export const ROAD_WIDTH = 26;
 export const ROAD_EDGE = 2048;
+/**
+ * Strip pieces at most this long (world units). Both renderers put polygon corners on
+ * whole pixels; on one strip 32K long the far corners at the horizon would move its
+ * edges by tens of feet from frame to frame, so the whole strip widened and narrowed.
+ */
+export const ROAD_PIECE = 512;
 
 export interface Seg<V = Vertex> {
     a: V;
@@ -35,10 +41,11 @@ export function isRoadSegs<V>(segs: Seg<V>[], ground: (v: V) => boolean, horizon
 }
 
 /**
- * The strip polygons for segments in the plane (x, y): a quad of half width h
- * per segment and an octagon of radius h at every end point (deduplicated).
+ * The strip polygons for segments in the plane (x, y): quads of half width h and
+ * at most `piece` long along each segment, and an octagon of radius h at every end
+ * point (deduplicated).
  */
-export function roadPolygons(segs: { ax: number; ay: number; bx: number; by: number }[], h: number): [number, number][][] {
+export function roadPolygons(segs: { ax: number; ay: number; bx: number; by: number }[], h: number, piece = Infinity): [number, number][][] {
     const polys: [number, number][][] = [];
     const ends = new Map<string, [number, number]>();
     for (const s of segs) {
@@ -46,12 +53,17 @@ export function roadPolygons(segs: { ax: number; ay: number; bx: number; by: num
         const len = Math.hypot(dx, dy);
         if (len === 0) continue;
         const nx = (-dy / len) * h, ny = (dx / len) * h;
-        polys.push([
-            [s.ax + nx, s.ay + ny],
-            [s.bx + nx, s.by + ny],
-            [s.bx - nx, s.by - ny],
-            [s.ax - nx, s.ay - ny]
-        ]);
+        const n = Math.max(1, Math.ceil(len / piece));
+        for (let k = 0; k < n; k++) {
+            const x0 = s.ax + (dx * k) / n, y0 = s.ay + (dy * k) / n;
+            const x1 = s.ax + (dx * (k + 1)) / n, y1 = s.ay + (dy * (k + 1)) / n;
+            polys.push([
+                [x0 + nx, y0 + ny],
+                [x1 + nx, y1 + ny],
+                [x1 - nx, y1 - ny],
+                [x0 - nx, y0 - ny]
+            ]);
+        }
         ends.set(`${s.ax},${s.ay}`, [s.ax, s.ay]);
         ends.set(`${s.bx},${s.by}`, [s.bx, s.by]);
     }
@@ -81,7 +93,7 @@ export function isRoadBody(body: MeshBody): boolean {
 }
 
 /** F-15 .3D3: the road body with strips of half width `h` (model units) under its lines. */
-export function widenRoadBody(body: MeshBody, h: number): MeshBody {
+export function widenRoadBody(body: MeshBody, h: number, piece = Infinity): MeshBody {
     const lines = body.prims as Prim[];
     const segs = lines.map(p => {
         const e = body.edges[(p as Prim & { type: 'line' }).edge];
@@ -92,7 +104,7 @@ export function widenRoadBody(body: MeshBody, h: number): MeshBody {
     const vertices: Vertex[] = body.vertices.slice();
     const edges: Edge[] = body.edges.slice();
     const faces: Prim[] = [];
-    for (const poly of roadPolygons(segs, h)) {
+    for (const poly of roadPolygons(segs, h, piece)) {
         const first = vertices.length;
         for (const [x, y] of poly) vertices.push({ x, y, z: 0 });
         const ids: number[] = [];

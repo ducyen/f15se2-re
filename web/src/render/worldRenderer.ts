@@ -12,7 +12,7 @@ import { COLOR_LUT_INIT, DIR_GRID_OFFSETS } from '../data/tables.generated';
 import { orderRuns, primVisible, selectLod, visiblePlaneMask, type Shape, type ShapeBody } from '../model/shape';
 import { LOD_SCALE, NEIGHBOR_X, NEIGHBOR_Y, TerrainGrid, scaleCoordToLod } from '../world/terrain';
 import { createShapeMaterial, createSkyMaterial, PaletteTexture } from './materials';
-import { coarseGridShapes, isRoadBody, ROAD_WIDTH, widenRoadBody } from './roads';
+import { coarseGridShapes, isRoadBody, ROAD_PIECE, ROAD_WIDTH, widenRoadBody } from './roads';
 import type { BodyGeometry } from './shapeGeometry';
 import type { ShapeLibrary } from './shapeLibrary';
 
@@ -123,6 +123,8 @@ export class WorldRenderer {
     wideRoads = false;
     private roadCandidates: Set<number> | null = null;
     private readonly roadBodies = new Map<ShapeBody, (ShapeBody | null)[]>();
+    /** The exact eye minus the LOD grid's rounded one, in its units: roads are placed from the exact eye (no jumps in width). */
+    private readonly roadShift = [0, 0, 0];
 
     // camera basis in three.js space
     private readonly right = new THREE.Vector3();
@@ -293,6 +295,9 @@ export class WorldRenderer {
             const tileX = Math.floor(sx / 0x1000), fracX = sx - tileX * 0x1000;
             const tileY = Math.floor(sy / 0x1000), fracY = sy - tileY * 0x1000;
             const scale = LOD_SCALE[lod];
+            this.roadShift[0] = view.x / scale - sx;
+            this.roadShift[1] = view.y / scale - sy;
+            this.roadShift[2] = Math.max(2, view.z / scale) - localZ;
             // Each LOD is rendered from its own rounded viewer position; place
             // objects relative to that so coarse terrain lines up as in the original.
             const highSamples = lod === 4 && settings.detail >= 2;
@@ -337,7 +342,15 @@ export class WorldRenderer {
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
         let body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
-        if (this.wideRoads && typeof shapeRef === 'number') body = this.roadBody(shapeRef, body, lod);
+        if (this.wideRoads && typeof shapeRef === 'number') {
+            const wide = this.roadBody(shapeRef, body, lod);
+            if (wide !== body) {
+                body = wide;
+                rx -= this.roadShift[0];
+                ry -= this.roadShift[1];
+                rz -= this.roadShift[2];
+            }
+        }
         const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, this.orientation(body, 0, 0, 0), c.depth);
         if (!cmd) return;
         if (!body.sortFlag && onGround) this.cmds.push(cmd);
@@ -356,7 +369,7 @@ export class WorldRenderer {
         }
         let wide = perLod[lod];
         if (wide === undefined) {
-            wide = isRoadBody(body) ? { ...widenRoadBody(body, ROAD_WIDTH / 2 / LOD_SCALE[lod]), sortFlag: body.sortFlag, spinSlot: body.spinSlot } : null;
+            wide = isRoadBody(body) ? { ...widenRoadBody(body, ROAD_WIDTH / 2 / LOD_SCALE[lod], ROAD_PIECE / LOD_SCALE[lod]), sortFlag: body.sortFlag, spinSlot: body.spinSlot } : null;
             perLod[lod] = wide;
         }
         return wide ?? body;
