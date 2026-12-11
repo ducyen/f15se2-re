@@ -15,6 +15,7 @@ import { D } from '../vgdata.generated';
 import { dac, ExitSignal, sound, vgKeyScan } from '../vgext';
 import { F117Sound, type F117SoundDevice } from './f117sound';
 import { TICK_HZ, timerTick } from '../vgtimer';
+import { roadOptions } from '../vg3dx';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $('status');
@@ -37,6 +38,7 @@ const audio = new F117Sound();
 const soundSel = pref('sound', 'adlib', () => {});
 pref('volume', '1', v => audio.setVolume(Number(v)));
 pref('shape', '43', v => canvas.classList.toggle('square', v === '85'));
+pref('roads', 'wide', v => { roadOptions.wide = v === 'wide'; });
 
 /** Files the game writes (the pilot roster) are kept in localStorage. */
 const SAVE_PREFIX = 'f117.file.';

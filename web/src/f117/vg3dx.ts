@@ -20,6 +20,19 @@ import { conv } from './farmem';
 import { mem as vgMem } from './vgdata.generated';
 import { insertDrawEntry } from './vgdraw';
 import { sub_1088_0120 } from './vgext';
+import { ROAD_WIDTH, isRoadSegs, roadPolygons } from '../render/roads';
+
+// ---------------------------------------------------------------- wide roads (not in the original, render/roads.ts)
+/** Draw the road networks as strips under their lines. */
+export const roadOptions = { wide: false };
+/** While projectObjects draws tile objects: their LOD grid (0 otherwise) and the road candidates (shapes of the LOD 2/3 grids). */
+let roadLod = 0;
+let roadCandidates: Set<number> = new Set();
+export function setRoadContext(lod: number, candidates?: Set<number>): void {
+    roadLod = lod;
+    if (candidates) roadCandidates = candidates;
+}
+const ROAD_SCALE = [0.5, 1, 4, 16, 64];
 
 const dv = () => vgMem.dv;
 const r16 = (o: number) => dv().getInt16(o, true);
@@ -251,7 +264,7 @@ function eyeOf(m: number[], p: number[]): number[] {
     return [0, 1, 2].map(j => v[0] * inv[j] + v[1] * inv[3 + j] + v[2] * inv[6 + j]);
 }
 
-export const shapeStats = { calls: 0, drawn: 0, faces: 0, segs: new Map<string, number>() };
+export const shapeStats = { calls: 0, drawn: 0, faces: 0, roads: 0, segs: new Map<string, number>() };
 function drawShape(shape: number, x: number, y: number, z: number, objM: number[], camFlags: number, draw: boolean): void {
     shapeStats.calls++;
     { const k = ru16(MODEL_SEG).toString(16) + ":" + shape; shapeStats.segs.set(k, (shapeStats.segs.get(k) ?? 0) + 1); }
@@ -358,6 +371,7 @@ function drawShape(shape: number, x: number, y: number, z: number, objM: number[
 
     // vertices in camera space (raw)
     const verts: (number[] | null)[] = [];
+    const model: number[][] = [];
     if (vertexCount < 0) {
         for (let i = 0; i < -vertexCount; i++) {
             const k = u8(si++);
@@ -374,6 +388,7 @@ function drawShape(shape: number, x: number, y: number, z: number, objM: number[
                 continue;
             }
             const v = mulVecRaw([i16(w), s(si + 2), s(si + 4)], g.m);
+            model[n] = [i16(w), s(si + 2), s(si + 4)];
             verts[n++] = [v[0] + g.p[0], v[1] + g.p[1], v[2] + g.p[2]];
             si += 6;
         }
@@ -387,6 +402,7 @@ function drawShape(shape: number, x: number, y: number, z: number, objM: number[
 
     shapeStats.drawn++;
     const ctx: DrawCtx = { u8, edges, verts, flag, colors: ru16(COLOR_TABLE_PTR) };
+    if (planeCount === 0 && roadOptions.wide && roadLod > 0 && groupCount <= 1 && roadCandidates.has(shape)) drawRoadStrips(ctx, si, model, groups[0]);
     if (planeCount === 0) drawList(ctx, si);
     else for (const p of order) drawList(ctx, u(si + 2 * p));
     finish();
@@ -567,18 +583,64 @@ function chain(edges: [number, number][], list: number[]): number[] | null {
 }
 
 function fillFace(ctx: DrawCtx, list: number[]): void {
-    const maxX = r16(0x2293), maxY = r16(0x2295);
     const loop = chain(ctx.edges, list);
     if (!loop) {
         for (const e of list) drawEdge(ctx, e);
         return;
     }
-    // clip at the near plane
+    const poly: number[][] = [];
+    for (const k of loop) {
+        const v = ctx.verts[k];
+        if (!v) return;
+        poly.push(v);
+    }
+    fillLoop(poly);
+}
+
+/** Wide roads: a line-only list of ground segments reaching the tile edge, drawn first as strips in its colour. */
+function drawRoadStrips(ctx: DrawCtx, si: number, model: number[][], g: Group): void {
+    const { u8 } = ctx;
+    const segs: { a: number[]; b: number[] }[] = [];
+    let color = -1;
+    for (let guard = 0; guard < 64; guard++) {
+        const op = u8(si++);
+        if (op === 0xff) break;
+        if ((op & 0xe0) !== 0x40) return;
+        const c = u8(si++);
+        if (color >= 0 && c !== color) return;
+        color = c;
+        for (let i = 0; i < (op & 0x1f); i++) {
+            const e = ctx.edges[u8(si++)];
+            if (!e || !model[e[0]] || !model[e[1]]) return;
+            segs.push({ a: model[e[0]], b: model[e[1]] });
+        }
+    }
+    if (color < 0 || !isRoadSegs(segs, v => v[1] === 0, v => Math.max(Math.abs(v[0]), Math.abs(v[2])))) return;
+    shapeStats.roads++;
+    const h = ROAD_WIDTH / 2 / ROAD_SCALE[roadLod];
+    const polys = roadPolygons(segs.map(s => ({ ax: s.a[0], ay: s.a[2], bx: s.b[0], by: s.b[2] })), h);
+    const mode = fillMode(setColorWord(colorOf(ctx, color)));
+    if (mode === false) return;
+    gfx.fillPixel = mode;
+    try {
+        for (const poly of polys) {
+            fillLoop(poly.map(([x, z]) => {
+                const v = mulVecRaw([x, 0, z], g.m);
+                return [v[0] + g.p[0], v[1] + g.p[1], v[2] + g.p[2]];
+            }));
+        }
+    } finally {
+        gfx.fillPixel = null;
+    }
+}
+
+/** Fill a polygon of camera-space (raw) points, clipped at the near plane. */
+function fillLoop(loop: number[][]): void {
+    const maxX = r16(0x2293), maxY = r16(0x2295);
     const n = near();
     const pts: number[][] = [];
     for (let i = 0; i < loop.length; i++) {
-        const a = ctx.verts[loop[i]], b = ctx.verts[loop[(i + 1) % loop.length]];
-        if (!a || !b) return;
+        const a = loop[i], b = loop[(i + 1) % loop.length];
         if (a[2] >= n) pts.push(a);
         if ((a[2] >= n) !== (b[2] >= n)) pts.push(a[2] < n ? cut(a, b) : cut(b, a));
     }

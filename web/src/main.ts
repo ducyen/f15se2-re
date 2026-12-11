@@ -35,7 +35,7 @@ host.onFileSaved = (name, data) => {
 
 /** The menu settings are remembered between visits. */
 const SETTINGS_KEY = 'f15se2.settings';
-const SETTINGS = ['theater', 'difficulty', 'res', 'aspect', 'detail', 'sound', 'engine', 'volume', 'voice'];
+const SETTINGS = ['theater', 'difficulty', 'res', 'aspect', 'detail', 'roads', 'sound', 'engine', 'volume', 'voice'];
 /** Displayed height / width of the 320x200 screen. */
 const aspect = () => Number($<HTMLSelectElement>('aspect').value) || 0.75;
 function applyAspect() {
@@ -57,6 +57,8 @@ for (const id of SETTINGS) {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.fromEntries(SETTINGS.map(k => [k, $<HTMLSelectElement>(k).value]))));
     });
 }
+
+const wideRoads = () => $<HTMLSelectElement>('roads').value === 'wide';
 
 let files: GameFiles | null = null;
 const audio = new GameAudio();
@@ -104,6 +106,7 @@ $('fly').addEventListener('click', async () => {
     try {
         session = new Session(canvas, files, {
             resolutionScale: Number($<HTMLSelectElement>('res').value),
+            wideRoads: wideRoads(),
             aspect: aspect(),
             mission: {
                 theater: t,
@@ -154,7 +157,7 @@ async function playGame(f: GameFiles) {
             if ((await runMenuProgram(keyboard, () => runStart(splash))) !== 12) break;
             needSplash = false;
             const code = await new Promise<number>(resolve => {
-                session = new Session(canvas, f, { resolutionScale: Number($<HTMLSelectElement>('res').value), aspect: aspect() }, resolve);
+                session = new Session(canvas, f, { resolutionScale: Number($<HTMLSelectElement>('res').value), aspect: aspect(), wideRoads: wideRoads() }, resolve);
             });
             session = null;
             if (code === 0) break;

@@ -25,6 +25,8 @@ console.log(`START exit ${code.toString(16)}: theater ${comm.gameData.theater} t
 { const { conv, COMM_SEG } = await import('../src/f117/farmem'); const b = COMM_SEG * 16 + 0x7a; console.log('COMM world words', Array.from({ length: 6 }, (_, i) => conv[b + 2 * i] | (conv[b + 2 * i + 1] << 8))); }
 // F117_DAY: a day mission (START picks night most of the time)
 if (process.env.F117_DAY) comm.commData.nightMission = 0;
+// F117_ROADS: wide roads (render/roads.ts)
+if (process.env.F117_ROADS) (await import('../src/f117/vg3dx')).roadOptions.wide = true;
 loadVgame(files);
 vgStart();
 console.log('VGAME started: aircraftCount', D.aircraftCount);
@@ -37,7 +39,7 @@ for (let f = 0; f < frames; f++) {
     // F117_CLEARVIEW: a black view, to see the HUD alone
     if (process.env.F117_CLEARVIEW) { const { gfx } = await import('../src/c/gfx'); gfx.pages[1].fill(0, 0, D.viewHeight * 320); }
     const more = vgStep();
-    if (process.env.F117_STATS && f % 20 === 0) { const { shapeStats: s } = await import("../src/f117/vg3dx"); console.log("shapes", s.calls, s.drawn, [...s.segs].slice(0, 30).join(" ")); s.calls = s.drawn = 0; s.segs.clear(); }
+    if (process.env.F117_STATS && f % 20 === 0) { const { shapeStats: s } = await import("../src/f117/vg3dx"); console.log("shapes", s.calls, s.drawn, "roads", s.roads, [...s.segs].slice(0, 30).join(" ")); s.calls = s.drawn = s.roads = 0; s.segs.clear(); }
     if (f % 10 === 0 || !more) console.log(`#${f} ri ${D.rollInput} pi ${D.pitchInput} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} pitch ${D.ourPitch} spd ${D.ourSpeed} sx ${D.startX} sz ${D.startZ} st ${D.statusFlags} w3660 ${D.word_3660}`);
     if (!more) break;
 }

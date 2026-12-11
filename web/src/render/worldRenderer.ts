@@ -12,6 +12,7 @@ import { COLOR_LUT_INIT, DIR_GRID_OFFSETS } from '../data/tables.generated';
 import { orderRuns, primVisible, selectLod, visiblePlaneMask, type Shape, type ShapeBody } from '../model/shape';
 import { LOD_SCALE, NEIGHBOR_X, NEIGHBOR_Y, TerrainGrid, scaleCoordToLod } from '../world/terrain';
 import { createShapeMaterial, createSkyMaterial, PaletteTexture } from './materials';
+import { coarseGridShapes, isRoadBody, ROAD_WIDTH, widenRoadBody } from './roads';
 import type { BodyGeometry } from './shapeGeometry';
 import type { ShapeLibrary } from './shapeLibrary';
 
@@ -118,6 +119,10 @@ export class WorldRenderer {
     tileShape: ((lod: number, cell: number, sub: number, tileX: number, tileY: number) => Shape | null) | null = null;
     /** g_posVisibleFlag: objects whose planes all face away from the eye during the last render. */
     insideSolid = 0;
+    /** Not in the original: draw the road networks as strips ROAD_WIDTH wide under their lines (roads.ts). */
+    wideRoads = false;
+    private roadCandidates: Set<number> | null = null;
+    private readonly roadBodies = new Map<ShapeBody, (ShapeBody | null)[]>();
 
     // camera basis in three.js space
     private readonly right = new THREE.Vector3();
@@ -312,11 +317,11 @@ export class WorldRenderer {
                 if (s >= 4 || settings.detail >= 2) {
                     objs.forEach((o, k) => {
                         const sh = this.tileShape ? this.tileShape(lod, cell, k, tileX + gx, tileY + gy) : null;
-                        this.addTileObject(sh ?? o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
+                        this.addTileObject(sh ?? o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings, lod);
                     });
                 } else if (lod === 4 && objs.length > 0) {
                     const o = objs[0];
-                    this.addTileObject(o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings);
+                    this.addTileObject(o.shape & 0x7f, o.x - localX, o.y - localY, o.z - localZ, o.z === 0, scale, settings, lod);
                 }
             }
         }
@@ -326,16 +331,35 @@ export class WorldRenderer {
      * projectSceneObject for an unrotated terrain object; rel* in LOD units. Objects
      * standing at z = 0 without the sort flag are drawn immediately (ground layer).
      */
-    private addTileObject(shapeRef: number | Shape, rx: number, ry: number, rz: number, onGround: boolean, scale: number, settings: RenderSettings) {
+    private addTileObject(shapeRef: number | Shape, rx: number, ry: number, rz: number, onGround: boolean, scale: number, settings: RenderSettings, lod: number) {
         const shape = typeof shapeRef === 'number' ? this.world.shape(shapeRef) : shapeRef;
         if (!shape) return;
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
-        const body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
+        let body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
+        if (this.wideRoads && typeof shapeRef === 'number') body = this.roadBody(shapeRef, body, lod);
         const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, this.orientation(body, 0, 0, 0), c.depth);
         if (!cmd) return;
         if (!body.sortFlag && onGround) this.cmds.push(cmd);
         else this.sorted.push(cmd);
+    }
+
+    /** The widened body of a road network shape (cached per LOD grid, whose unit sets the width), else `body`. */
+    private roadBody(index: number, body: ShapeBody, lod: number): ShapeBody {
+        if (body.kind !== 'mesh') return body;
+        this.roadCandidates ??= coarseGridShapes(this.terrain.tiles);
+        if (!this.roadCandidates.has(index)) return body;
+        let perLod = this.roadBodies.get(body);
+        if (!perLod) {
+            perLod = [];
+            this.roadBodies.set(body, perLod);
+        }
+        let wide = perLod[lod];
+        if (wide === undefined) {
+            wide = isRoadBody(body) ? { ...widenRoadBody(body, ROAD_WIDTH / 2 / LOD_SCALE[lod]), sortFlag: body.sortFlag, spinSlot: body.spinSlot } : null;
+            perLod[lod] = wide;
+        }
+        return wide ?? body;
     }
 
     private addDynamic(view: ViewState, d: DynamicObject, settings: RenderSettings) {

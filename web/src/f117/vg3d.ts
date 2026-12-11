@@ -6,6 +6,7 @@ import { comm } from './comm';
 import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { drawHudWorldOverlay, rasterize3DWorld, setViewPosition, setup3DTransform, shapeModel, updateTargetLock } from './vgdraw';
 import { load3DAll, loadRegionShapes, loadRegionTerrain, lookupTileEntry } from './vgload';
+import { roadOptions, setRoadContext } from './vg3dx';
 import { drv_160, drv_1bf, drv_1ec, drv_1fb, drv_296, drv_29b, drv_2a0, openBlitClosePic, projectSceneObject, sub_1001_032a, transformAndCullObject } from './vgext';
 void D; void ADDR; void mem; void comm; void at;
 
@@ -105,6 +106,7 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
         fine = i16(1);
     }
     dirSector = i16((u16((-heading) + 0x1000)) >> 13);
+    if (roadOptions.wide) setRoadContext(0, roadCandidates());
     D.curLod = 4;
     // goto outer_test: the first pass skips the decrement
     let first = true;
@@ -177,7 +179,9 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
                         } else {
                             shape = i16(at(TileEntry, D.curTileEntry).shape);
                         }
+                        setRoadContext(D.curLod); // not in the original: wide roads
                         projectSceneObject(shapeModel(shape | 0x100), 0, 0, 0, at(TileEntry, D.curTileEntry).x, at(TileEntry, D.curTileEntry).y, at(TileEntry, D.curTileEntry).z);
+                        setRoadContext(0);
                         D.curTileEntry = ptrAdd(D.curTileEntry, +7);
                         ++D.objColorBase;
                     }
@@ -189,6 +193,18 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
             }
         }
     } while (1);
+}
+
+/** Not in the original: the shapes the LOD 2 and 3 grids place (render/roads.ts). */
+function roadCandidates(): Set<number> {
+    const out = new Set<number>();
+    for (const lod of [2, 3]) {
+        for (let cell = 0; cell < 32; cell++) {
+            let e = D.tileEntries[lod * 32 + cell];
+            for (let k = 0; k < D.tileEntryCount[lod * 32 + cell]; k++, e = ptrAdd(e, 7)) out.add(at(TileEntry, e).shape & 0x7f);
+        }
+    }
+    return out;
 }
 
 export function scaleCoordToLod(level: number = 0, coord: number = 0): number {
