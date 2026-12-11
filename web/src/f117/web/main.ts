@@ -17,7 +17,7 @@ import { F117Sound, type F117SoundDevice } from './f117sound';
 import { TICK_HZ, timerTick } from '../vgtimer';
 import { roadOptions } from '../vg3dx';
 import { glBeginFrame, glScenes } from '../glscene';
-import { GlView } from './glview';
+import { ERAS, GlView } from './glview';
 import { LAYER_PAGE } from '../../c/gfx';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -55,6 +55,16 @@ pref('render3d', '1', v => {
     }
 });
 pref('shape', '43', v => glCanvas.classList.toggle('square', v === '85'));
+// retroflightsim-like looks for the WebGL view (not in the original)
+let fogSteps = 0, era: number[][] | null = null;
+const applyLook = () => {
+    if (!glView) return;
+    glView.fog.steps = fogSteps;
+    glView.era = era;
+    glScenes.dirty = true;
+};
+pref('fog', 'off', v => { fogSteps = v === 'off' ? 0 : Number(v); applyLook(); });
+pref('era', 'vga', v => { era = ERAS[v] ?? null; applyLook(); });
 /** Show the GL canvas (flying with a hi-res 3D) or the page canvas. */
 function useGl(on: boolean) {
     glScenes.enabled = on;
@@ -64,6 +74,7 @@ function useGl(on: boolean) {
         try {
             glView = new GlView(glCanvas, glScale);
             (window as unknown as { f117gl: GlView }).f117gl = glView;
+            applyLook();
         } catch (err) {
             console.error(err);
             status.textContent = 'WebGL2 is not available; the original 3D is used.';

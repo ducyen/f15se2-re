@@ -10,8 +10,8 @@
  */
 import { gfx, H, LAYER_3D, W } from '../c/gfx';
 
-/** Floats per vertex: pos xyz, other end xyz (lines), kind, colour word, side. */
-export const VERTEX_FLOATS = 9;
+/** Floats per vertex: pos xyz, other end xyz (lines), kind, colour word, side, depth (fog). */
+export const VERTEX_FLOATS = 10;
 export const KIND_TRI = 0;
 export const KIND_LINE = 1;
 export const KIND_SCREEN = 2;
@@ -30,6 +30,9 @@ export interface GlScene {
     /** Vertex indices where an AND/OR primitive (which reads the pixels under it) starts, and its count. */
     logic: [number, number][];
 }
+
+/** The depth of the object being drawn (DrawEntry.depth, the sort key); -1: no fog (the sky). */
+export const glFog = { depth: -1 };
 
 export const glScenes = {
     enabled: false,
@@ -80,7 +83,7 @@ const isLogic = (word: number) => {
 };
 
 function push(s: GlScene, p: number[], o: number[], kind: number, word: number, side: number) {
-    s.verts.push(p[0], p[1], p[2], o[0], o[1], o[2], kind, word, side);
+    s.verts.push(p[0], p[1], p[2], o[0], o[1], o[2], kind, word, side, kind === KIND_SCREEN ? -1 : glFog.depth);
 }
 
 /** A convex polygon in camera space (raw / 65536, in front of the near plane), in colour word `word`. */

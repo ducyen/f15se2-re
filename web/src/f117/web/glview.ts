@@ -22,11 +22,14 @@ precision highp int;
 in vec3 position;
 in vec3 aOther;
 in vec3 aInfo; // kind, colour word, side
+in float aDepth; // DrawEntry.depth, -1 for none
 uniform vec2 uCenter;
 uniform vec2 uSize;     // viewport, page pixels
 uniform float uScale;   // target pixels per page pixel
 uniform float uLineWidth;
 flat out uint vWord;
+flat out float vFog;
+uniform vec2 uFogRange; // log2 depth: no fog .. full fog
 
 // camera space -> clip: x = cx + 256 X / Z, y = cy + 256 Y / Z (viewport pixels, y down)
 vec4 camClip(vec3 p) {
@@ -38,6 +41,7 @@ vec4 camClip(vec3 p) {
 void main() {
     int kind = int(aInfo.x + 0.5);
     vWord = uint(aInfo.y + 0.5);
+    vFog = aDepth <= 0.0 || uFogRange.y <= uFogRange.x ? 0.0 : clamp((log2(aDepth) - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
     if (kind == 0) {
         gl_Position = camClip(position);
     } else if (kind == 2) {
@@ -59,7 +63,9 @@ precision highp float;
 precision highp int;
 precision highp usampler2D;
 flat in uint vWord;
+flat in float vFog;
 uniform usampler2D uDst;
+uniform float uFogSteps;
 uniform float uDither;  // target pixels per checkerboard cell
 uniform float uTargetH;
 layout(location = 0) out highp uint outIndex;
@@ -70,12 +76,19 @@ void main() {
     bool odd = ((px ^ py) & 1) == 1;
     uint c;
     if (hi == 255u) c = lo;
-    else if (hi == 254u) c = texelFetch(uDst, ivec2(gl_FragCoord.xy), 0).r & lo;
+    else if (hi == 254u) c = texelFetch(uDst, ivec2(gl_FragCoord.xy), 0).r & lo & 255u;
     else if (hi == 253u) c = (texelFetch(uDst, ivec2(gl_FragCoord.xy), 0).r & 255u) | lo;
     else if (hi == 252u) { if (!odd) discard; c = lo; }
     else if (hi == 251u) discard;
     else c = odd ? hi : lo;
-    outIndex = c;
+    // the fog step in the high byte; between steps every other pixel takes the next one
+    uint fog = 0u;
+    if (uFogSteps > 0.0) {
+        float f = vFog * uFogSteps;
+        bool par = ((int(gl_FragCoord.x) ^ int(gl_FragCoord.y)) & 1) == 1;
+        fog = uint(floor(f + (par ? 0.5 : 0.0)));
+    }
+    outIndex = (c & 255u) | (fog << 8);
 }`;
 
 const QUAD_VERTEX = /* glsl */ `
@@ -103,17 +116,51 @@ uniform usampler2D uLayer;
 uniform usampler2D uIndex;
 uniform sampler2D uPalette;
 uniform float uScale;
+uniform float uFogSteps;
+uniform float uFogMax;
+uniform uint uFogColor;
+uniform vec3 uEra[16];
+uniform int uEraCount;
+uniform float uEraSpread;
 out vec4 fragColor;
+
+const float BAYER[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+
+/** An older adapter's colours: ordered dither (in page pixels) to the nearest of uEra. */
+vec3 era(vec3 c, ivec2 p) {
+    float b = (BAYER[(p.y & 3) * 4 + (p.x & 3)] + 0.5) / 16.0 - 0.5;
+    c += b * uEraSpread;
+    vec3 best = uEra[0];
+    float bd = 1e9;
+    for (int i = 0; i < 16; i++) {
+        if (i >= uEraCount) break;
+        vec3 d = (uEra[i] - c) * vec3(2.0, 4.0, 3.0);
+        float e = dot(d, uEra[i] - c);
+        if (e < bd) { bd = e; best = uEra[i]; }
+    }
+    return best;
+}
 void main() {
     ivec2 t = ivec2(gl_FragCoord.xy);
     ivec2 p = ivec2(int(floor(gl_FragCoord.x / uScale)), ${H - 1} - int(floor(gl_FragCoord.y / uScale)));
-    uint c = texelFetch(uPage, p, 0).r;
+    uint c = texelFetch(uPage, p, 0).r, fog = 0u;
     if (texelFetch(uLayer, p, 0).r == 0u) {
         uint i = texelFetch(uIndex, t, 0).r;
-        if (i != ${NONE}u) c = i;
+        if (i != ${NONE}u) { c = i & 255u; fog = i >> 8; }
     }
-    fragColor = vec4(texelFetch(uPalette, ivec2(int(c), 0), 0).rgb, 1.0);
+    vec3 rgb = texelFetch(uPalette, ivec2(int(c), 0), 0).rgb;
+    if (fog > 0u) rgb = mix(rgb, texelFetch(uPalette, ivec2(int(uFogColor), 0), 0).rgb, uFogMax * float(fog) / uFogSteps);
+    if (uEraCount > 0) rgb = era(rgb, p);
+    fragColor = vec4(rgb, 1.0);
 }`;
+
+const hex = (s: string) => s.split(' ').map(h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]);
+/** Adapter palettes for the 'era' look. */
+export const ERAS: Record<string, number[][]> = {
+    ega: hex('000000 0000aa 00aa00 00aaaa aa0000 aa00aa aa5500 aaaaaa 555555 5555ff 55ff55 55ffff ff5555 ff55ff ffff55 ffffff'),
+    cga: hex('000000 55ffff ff55ff ffffff'),
+    cga0: hex('000000 55ff55 ff5555 ffff55')
+};
 
 function indexTarget(w: number, h: number): THREE.WebGLRenderTarget {
     const t = new THREE.WebGLRenderTarget(w, h, {
@@ -156,6 +203,10 @@ export class GlView {
     private readonly paletteTex: THREE.DataTexture;
     /** Checkerboard cell in target pixels: 1 (fine) or the scale (the original's pixels). */
     dither = 1;
+    /** Stepped fog (not in the original): steps (0 = off) between log2 depths near .. far, towards the horizon's sky colour. */
+    fog = { steps: 0, near: 24, far: 29.5 };
+    /** Colours of an older adapter (not in the original): the screen dithered to these (RGB 0-255). */
+    era: number[][] | null = null;
 
     constructor(readonly canvas: HTMLCanvasElement, readonly scale: number) {
         canvas.width = W * scale;
@@ -178,6 +229,8 @@ export class GlView {
             uLineWidth: { value: Math.max(1, Math.round(scale / 2)) },
             uDst: { value: this.targets[1].texture },
             uDither: { value: 1 },
+            uFogRange: { value: new THREE.Vector2() },
+            uFogSteps: { value: 0 },
             uTargetH: { value: H * scale }
         });
         this.clearMat = raw(QUAD_VERTEX, CLEAR_FRAGMENT, {});
@@ -187,7 +240,13 @@ export class GlView {
             uLayer: { value: this.layerTex },
             uIndex: { value: this.targets[0].texture },
             uPalette: { value: this.paletteTex },
-            uScale: { value: scale }
+            uScale: { value: scale },
+            uFogSteps: { value: 0 },
+            uFogMax: { value: 0.85 },
+            uFogColor: { value: 0x80 },
+            uEra: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) },
+            uEraCount: { value: 0 },
+            uEraSpread: { value: 0 }
         });
         this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.clearMat);
         this.quad.frustumCulled = false;
@@ -233,10 +292,13 @@ export class GlView {
         this.drawGeo.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0));
         this.drawGeo.setAttribute('aOther', new THREE.InterleavedBufferAttribute(buf, 3, 3));
         this.drawGeo.setAttribute('aInfo', new THREE.InterleavedBufferAttribute(buf, 3, 6));
+        this.drawGeo.setAttribute('aDepth', new THREE.InterleavedBufferAttribute(buf, 1, 9));
         const u = this.drawMat.uniforms;
         u.uCenter.value.set(s.cx, s.cy);
         u.uSize.value.set(s.w, s.h);
         u.uDither.value = this.dither;
+        u.uFogRange.value.set(this.fog.near, this.fog.far);
+        u.uFogSteps.value = this.fog.steps;
         const rect = (t: THREE.WebGLRenderTarget) => {
             t.viewport.set(s.x * k, (H - s.y - s.h) * k, s.w * k, s.h * k);
             t.scissor.copy(t.viewport);
@@ -282,11 +344,15 @@ export class GlView {
     /** Page 0 through the DAC (6-bit) with the 3D where the page shows a 3D layer. */
     present(dac: ArrayLike<number>) {
         for (let i = 0; i < 256; i++) {
-            this.palette[i * 4] = (dac[i * 3] * 255) / 63;
-            this.palette[i * 4 + 1] = (dac[i * 3 + 1] * 255) / 63;
-            this.palette[i * 4 + 2] = (dac[i * 3 + 2] * 255) / 63;
+            this.palette.set([(dac[i * 3] * 255) / 63, (dac[i * 3 + 1] * 255) / 63, (dac[i * 3 + 2] * 255) / 63], i * 4);
             this.palette[i * 4 + 3] = 255;
         }
+        const cu = this.composeMat.uniforms;
+        cu.uFogSteps.value = this.fog.steps;
+        cu.uEraCount.value = this.era?.length ?? 0;
+        // the dither covers about the gap between the adapter's colours
+        cu.uEraSpread.value = this.era ? (this.era.length > 4 ? 0.25 : 0.6) : 0;
+        this.era?.forEach((c, i) => cu.uEra.value[i].set(c[0] / 255, c[1] / 255, c[2] / 255));
         this.paletteTex.needsUpdate = true;
         this.pageTex.image.data = gfx.pages[0];
         this.layerTex.image.data = gfx.layers[0];
