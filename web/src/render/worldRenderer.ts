@@ -108,6 +108,7 @@ export class WorldRenderer {
     /** g_extraScaleShift of the scene being drawn: magnifies the view and scales LOD distances down. */
     scaleShift = 0;
     private maxDistance = 0;
+    /** g_spinAngle: replaces the angle of a body's spin slot (rotating radar dishes). */
     spinAngle = 0;
     /**
      * Replacement shape for tile object `sub` of tile type `cell` (a destroyed bridge, building...),
@@ -331,7 +332,7 @@ export class WorldRenderer {
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
         const body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
-        const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, null, c.depth);
+        const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, this.orientation(body, 0, 0, 0), c.depth);
         if (!cmd) return;
         if (!body.sortFlag && onGround) this.cmds.push(cmd);
         else this.sorted.push(cmd);
@@ -346,9 +347,7 @@ export class WorldRenderer {
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
         if (!c) return;
         const body = selectLod(shape.root, c.dist >> this.scaleShift, this.lodThresholds);
-        const q = new THREE.Quaternion().setFromEuler(
-            new THREE.Euler(d.pitch * ANGLE_TO_RAD, -d.heading * ANGLE_TO_RAD, -d.roll * ANGLE_TO_RAD, 'YXZ')
-        );
+        const q = this.orientation(body, d.heading, d.pitch, d.roll) ?? new THREE.Quaternion();
         const cmd = this.makeCmd(d.lib, body, rx, ry, rz, d.scale, q, c.depth);
         if (cmd) this.sorted.push(cmd);
     }
@@ -358,11 +357,21 @@ export class WorldRenderer {
         const c = this.cull(rx, ry, rz, r.shape.renderMode, settings.hudVisible);
         if (!c) return;
         const body = selectLod(r.shape.root, c.dist >> this.scaleShift, this.lodThresholds);
-        const q = r.heading || r.pitch || r.roll
-            ? new THREE.Quaternion().setFromEuler(new THREE.Euler(r.pitch * ANGLE_TO_RAD, -r.heading * ANGLE_TO_RAD, -r.roll * ANGLE_TO_RAD, 'YXZ'))
-            : null;
-        const cmd = this.makeCmd(r.lib, body, rx, ry, rz, r.scale, q, c.depth);
+        const cmd = this.makeCmd(r.lib, body, rx, ry, rz, r.scale, this.orientation(body, r.heading, r.pitch, r.roll), c.depth);
         if (cmd) this.sorted.push(cmd);
+    }
+
+    /**
+     * The object's rotation, or null for none. projectSceneObject: a body opening with
+     * 0x60|slot takes g_spinAngle as its angle of that slot (1 yaw, 2 pitch, 3 roll).
+     * Yaw is stored here as heading = -yaw, as the callers pass it.
+     */
+    private orientation(body: ShapeBody, heading: number, pitch: number, roll: number): THREE.Quaternion | null {
+        if (body.spinSlot === 1) heading = -this.spinAngle;
+        else if (body.spinSlot === 2) pitch = this.spinAngle;
+        else if (body.spinSlot === 3) roll = this.spinAngle;
+        if (!heading && !pitch && !roll) return null;
+        return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * ANGLE_TO_RAD, -heading * ANGLE_TO_RAD, -roll * ANGLE_TO_RAD, 'YXZ'));
     }
 
     private makeCmd(lib: ShapeLibrary, body: ShapeBody, rx: number, ry: number, rz: number, scale: number, quat: THREE.Quaternion | null, depthLod: number): DrawCmd | null {

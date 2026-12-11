@@ -305,6 +305,7 @@ export class Session {
             this.renderer.setClearColor(0x000000, 0);
             this.renderer.clear();
         }
+        this.world.spinAngle = D.g_spinAngle;
         this.world.render(this.renderer, target, view, settings, [], {
             terrain: s.main && s.terrain !== null,
             sky: s.main && s.sky,
