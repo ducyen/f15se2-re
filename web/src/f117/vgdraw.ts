@@ -6,6 +6,8 @@ import { D, ADDR, mem, at, DrawEntry, Point16, TileObject } from './vgdata.gener
 import { comm } from './comm';
 import { MK_FP, i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { projectObjects } from './vg3d';
+import { glNewView } from './glscene';
+import { skyPass } from './vg3dx';
 import { isqrt } from './vgflight';
 import { findNearestTileObject, printError } from './vgload';
 import { blitSprite, clearMfdSide, damageFactor, drawMfdLine, drawScreenLine, drawString, drawStringActivePage2, drawViewDirection, drawViewLine, setMfdColor, showMessage } from './vgmfd';
@@ -1225,6 +1227,7 @@ export function setup3DTransform(vp: any = 0, camX: number = 0, camY: number = 0
     scene = i16(scene);
     sky = i16(sky);
     setViewport(vp);
+    glNewView(); // not in the original (glscene.ts)
     setViewAngles(camX, camY, camZ, sky);
     setViewPosition(a, b, z);
     if (scene) {
@@ -1232,7 +1235,9 @@ export function setup3DTransform(vp: any = 0, camX: number = 0, camY: number = 0
         D.modelSeg = D.shapesSeg;
         sub_11eb_0f9b();
         waitTick(); // while (byte_262a);
-        drawProjectionSphere(vp);
+        // not in the original: the hi-res renderer records the sky (glscene.ts)
+        skyPass.on = true;
+        try { drawProjectionSphere(vp); } finally { skyPass.on = false; }
     }
     D.objMatrix[18] = 0;
 }

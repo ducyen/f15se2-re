@@ -16,6 +16,9 @@ import { dac, ExitSignal, sound, vgKeyScan } from '../vgext';
 import { F117Sound, type F117SoundDevice } from './f117sound';
 import { TICK_HZ, timerTick } from '../vgtimer';
 import { roadOptions } from '../vg3dx';
+import { glBeginFrame, glScenes } from '../glscene';
+import { GlView } from './glview';
+import { LAYER_PAGE } from '../../c/gfx';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $('status');
@@ -39,6 +42,36 @@ const soundSel = pref('sound', 'adlib', () => {});
 pref('volume', '1', v => audio.setVolume(Number(v)));
 pref('shape', '43', v => canvas.classList.toggle('square', v === '85'));
 pref('roads', 'wide', v => { roadOptions.wide = v === 'wide'; });
+
+// the 3D view: the original's software renderer, or three.js at k times the resolution
+const glCanvas = $<HTMLCanvasElement>('gl');
+let glScale = 1;
+let glView: GlView | null = null;
+pref('render3d', '1', v => {
+    glScale = Number(v) || 1;
+    if (glView && glView.scale !== glScale) {
+        glView.dispose();
+        glView = null;
+    }
+});
+pref('shape', '43', v => glCanvas.classList.toggle('square', v === '85'));
+/** Show the GL canvas (flying with a hi-res 3D) or the page canvas. */
+function useGl(on: boolean) {
+    glScenes.enabled = on;
+    glCanvas.hidden = !on;
+    canvas.hidden = on;
+    if (on && !glView) {
+        try {
+            glView = new GlView(glCanvas, glScale);
+            (window as unknown as { f117gl: GlView }).f117gl = glView;
+        } catch (err) {
+            console.error(err);
+            status.textContent = 'WebGL2 is not available; the original 3D is used.';
+            return useGl(false);
+        }
+    }
+    if (!on) for (const l of gfx.layers) l.fill(LAYER_PAGE);
+}
 
 /** Files the game writes (the pilot roster) are kept in localStorage. */
 const SAVE_PREFIX = 'f117.file.';
@@ -77,6 +110,11 @@ void GameFiles.fromDevServer('gamedata117', () => true).then(f => {
 });
 
 function draw() {
+    if (glScenes.enabled && glView) {
+        if (glScenes.dirty) glView.renderScenes();
+        glView.present(dac);
+        return;
+    }
     const src = gfx.pages[0], out = image.data;
     for (let i = 0; i < W * H; i++) {
         const c = src[i] * 3;
@@ -108,6 +146,7 @@ function run() {
                 timerTick();
                 if (++ticks >= Math.max(1, D.frameSyncWait)) {
                     ticks = 0;
+                    glBeginFrame();
                     if (!vgStep()) return end('Flight over.');
                 }
             }
@@ -124,6 +163,7 @@ function end(msg: string, err?: unknown) {
     const flown = flying && !err;
     if (flying) {
         flying = false;
+        useGl(false);
         try { vgFinish(); } catch { /* the flight state may be broken after an error */ }
     }
     keyboard.detach(window);
@@ -192,6 +232,7 @@ function fly_(code: number) {
         loadVgame(files!);
         vgStart();
         flying = true;
+        useGl(glScale > 1);
         status.textContent = `Flying (START exit ${code.toString(16)}).`;
     } catch (err) {
         playing = false;

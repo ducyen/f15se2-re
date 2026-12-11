@@ -18,6 +18,7 @@ import { decodePic } from '../data/pic';
 import { mem as vgMem } from './vgdata.generated';
 import { drawHud, hudLayout, hudSetup } from './vghud';
 import { zoomMapIn } from './vgmfd';
+import { clipHalfPlane, glScenes, glScreenPolygon } from './glscene';
 
 /** Variables that live outside the near data segment. */
 export const X = {
@@ -279,6 +280,15 @@ export function drawFlatHorizon(sky: number): void {
     const ox = gfx.blitOffset % 320, oy = Math.floor(gfx.blitOffset / 320);
     const dx = x1 - x2, dy = y1 - y2;
     const allSky = radius < 0;
+    if (glScenes.enabled && !m.getUint8(0x7d5e)) {
+        // the hi-res renderer (glscene.ts): the ground colour over the view, then the sky side of the line
+        const rect: [number, number][] = [[0, 0], [maxX + 1, 0], [maxX + 1, maxY + 1], [0, maxY + 1]];
+        const fill = (pts: [number, number][], c: number) => glScreenPolygon(pts.map(p => p[0]), pts.map(p => p[1]), c, cx, cy, g(0x2293), g(0x2295));
+        fill(rect, 0x78);
+        if (dx || dy) fill(clipHalfPlane(rect, (x, y) => (x - 0.5 - x1) * dy - (y - 0.5 - y1) * dx), sky);
+        else if (allSky) fill(rect, sky);
+        return;
+    }
     for (let y = 0; y <= maxY; y++) {
         const row = (y + oy) * 320 + ox;
         if (y + oy > 199) break;

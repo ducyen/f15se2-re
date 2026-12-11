@@ -20,6 +20,7 @@ import { conv } from './farmem';
 import { mem as vgMem } from './vgdata.generated';
 import { insertDrawEntry } from './vgdraw';
 import { sub_1088_0120 } from './vgext';
+import { glLine, glPolygon, glScenes, glScreenPolygon } from './glscene';
 import { ROAD_PIECE, ROAD_WIDTH, isRoadSegs, roadPolygons } from '../render/roads';
 
 // ---------------------------------------------------------------- wide roads (not in the original, render/roads.ts)
@@ -33,6 +34,15 @@ export function setRoadContext(lod: number, candidates?: Set<number>): void {
     if (candidates) roadCandidates = candidates;
 }
 const ROAD_SCALE = [0.5, 1, 4, 16, 64];
+
+// ---------------------------------------------------------------- the hi-res renderer (not in the original, glscene.ts)
+/** The colour word of the last setColorWord (what the fill mode is taken from). */
+let curWord = 0xff00;
+/** The sky bands are being drawn (drawProjectionSphere): recorded for the hi-res renderer. */
+export const skyPass = { on: false };
+/** Record instead of rasterize: the hi-res renderer is on and this is a perspective view. */
+const toGl = () => glScenes.enabled && !rb(ALL_PLANES);
+const cam65 = (v: number[]) => [v[0] / 65536, v[1] / 65536, v[2] / 65536];
 
 const dv = () => vgMem.dv;
 const r16 = (o: number) => dv().getInt16(o, true);
@@ -465,7 +475,8 @@ function setColorWord(w: number): number {
         if (lo <= floor) lo = floor;
     }
     gfx.setColor(lo);
-    return (hi << 8) | lo;
+    curWord = (hi << 8) | lo;
+    return curWord;
 }
 /**
  * 1359:0af7 (VGA polygon fill) by the high byte: 0xff solid; 0xfe AND, 0xfd OR with the
@@ -550,6 +561,7 @@ function drawEdge(ctx: DrawCtx, e: number): void {
     if (a[2] < n && b[2] < n) return;
     if (a[2] < n) a = cut(a, b);
     else if (b[2] < n) b = cut(b, a);
+    if (toGl()) return glLine(cam65(a), cam65(b), gfx.fillColor, r16(0xd1e), r16(0xd20), r16(0x2293), r16(0x2295));
     const p = project(a), q = project(b);
     gfx.drawLineClipped(p[0], p[1], q[0], q[1], r16(0x2293), r16(0x2295));
 }
@@ -645,6 +657,7 @@ function fillLoop(loop: number[][]): void {
         if ((a[2] >= n) !== (b[2] >= n)) pts.push(a[2] < n ? cut(a, b) : cut(b, a));
     }
     if (pts.length === 0) return;
+    if (toGl()) return glPolygon(pts.map(cam65), curWord, r16(0xd1e), r16(0xd20), maxX, maxY);
     const xs: number[] = [], ys: number[] = [];
     for (const v of pts) {
         const [px, py] = project(v);
@@ -662,6 +675,7 @@ export function drawPolygonOutline(_sky: CPtr, n: number, pts: CPtr, color: numb
         xs.push(peek_i16(pts, i * 4));
         ys.push(peek_i16(pts, i * 4 + 2));
     }
+    if (skyPass.on && toGl()) return glScreenPolygon(xs, ys, color, r16(0xd1e), r16(0xd20), r16(0x2293), r16(0x2295));
     keepDriverColor(() => {
         gfx.setColor(color & 0xff);
         gfx.fillPolygon(xs, ys, n, r16(0x2293), r16(0x2295));
