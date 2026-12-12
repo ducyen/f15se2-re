@@ -70,6 +70,19 @@ export function setFarResolver(r: ((seg: number, off: number) => [DataView, numb
  * A far pointer number. Segment 0 would read as a near pointer, so with a
  * resolver 0:off is normalised to the same linear address with a segment (0:4F2 = 4F:2).
  */
+/** A far pointer number with a segment: where it points (null for a near pointer). */
+export function resolveFar(p: number): [DataView, number] | null {
+    return farResolver && (p >>> 16) !== 0 ? farResolver(p >>> 16, p & 0xffff) : null;
+}
+const farMems = new WeakMap<ArrayBufferLike, Mem>();
+/** The segment memory and byte offset of a far pointer outside this program's DGROUP (null otherwise). */
+export function farStructLoc(p: number, dgroup: ArrayBufferLike): [Mem, number] | null {
+    const r = resolveFar(p);
+    if (!r || r[0].buffer === dgroup) return null;
+    let m = farMems.get(r[0].buffer);
+    if (!m) farMems.set(r[0].buffer, (m = new Mem(r[0].buffer as ArrayBuffer)));
+    return [m, r[0].byteOffset + r[1]];
+}
 export function MK_FP(seg: number, off: number): number {
     seg &= 0xffff;
     off &= 0xffff;
