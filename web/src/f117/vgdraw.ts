@@ -1405,6 +1405,7 @@ export function insertDrawEntry(): void {
         e = ADDR.drawEntries + D.drawCount * DrawEntry.SIZE;
     }
     at(DrawEntry, e).depth = D.objDepth >>> ((4 - D.curLod) << 1);
+    glFog.entryLod.set(e, D.curLod); // not in the original: the WebGL view's fog
     if ((D.curLod === 2) && (D.objRenderMode === 5)) {
         at(DrawEntry, e).depth = at(DrawEntry, e).depth + 0x200000;
     }
@@ -1446,7 +1447,7 @@ export function drawQueuedObjects(): void {
             continue;
         }
         D.objShade = u8(at(DrawEntry, e).lod);
-        glFog.depth = at(DrawEntry, e).depth >>> 0; // not in the original: the WebGL view's fog
+        glFog.scale = 4 ** ((glFog.entryLod.get(e) ?? 4) - 4); // not in the original: the WebGL view's fog
         D.objShape = at(DrawEntry, e).shape & 0x7fff;
         D.objRelX = at(DrawEntry, e).relX;
         D.objRelY = at(DrawEntry, e).relY;
@@ -1524,7 +1525,7 @@ export function drawQueuedObjects(): void {
             }
         }
     }
-    glFog.depth = -1;
+    glFog.scale = -1;
 }
 
 export function buildRotationMatrix(m: any = 0, head: number = 0, pitch: number = 0, roll: number = 0): void {

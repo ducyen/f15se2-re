@@ -10,7 +10,7 @@
  */
 import { gfx, H, LAYER_3D, W } from '../c/gfx';
 
-/** Floats per vertex: pos xyz, other end xyz (lines), kind, colour word, side, depth (fog). */
+/** Floats per vertex: pos xyz, other end xyz (lines), kind, colour word, side, fog scale. */
 export const VERTEX_FLOATS = 10;
 export const KIND_TRI = 0;
 export const KIND_LINE = 1;
@@ -31,8 +31,12 @@ export interface GlScene {
     logic: [number, number][];
 }
 
-/** The depth of the object being drawn (DrawEntry.depth, the sort key); -1: no fog (the sky). */
-export const glFog = { depth: -1 };
+/**
+ * The fog distance of what is drawn: camera Z times `scale`, the size of the object's LOD
+ * layer's unit in the sort key's units (4^(lod-4)); -1: no fog (the sky, panels).
+ * `entryLod`: the LOD each draw entry (by address) was queued in.
+ */
+export const glFog = { scale: -1, entryLod: new Map<number, number>() };
 
 export const glScenes = {
     enabled: false,
@@ -83,7 +87,7 @@ const isLogic = (word: number) => {
 };
 
 function push(s: GlScene, p: number[], o: number[], kind: number, word: number, side: number) {
-    s.verts.push(p[0], p[1], p[2], o[0], o[1], o[2], kind, word, side, kind === KIND_SCREEN ? -1 : glFog.depth);
+    s.verts.push(p[0], p[1], p[2], o[0], o[1], o[2], kind, word, side, kind === KIND_SCREEN ? -1 : glFog.scale);
 }
 
 /** A convex polygon in camera space (raw / 65536, in front of the near plane), in colour word `word`. */

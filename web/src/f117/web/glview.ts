@@ -22,14 +22,13 @@ precision highp int;
 in vec3 position;
 in vec3 aOther;
 in vec3 aInfo; // kind, colour word, side
-in float aDepth; // DrawEntry.depth, -1 for none
+in float aFogScale; // camera Z to fog distance, -1 for no fog
 uniform vec2 uCenter;
 uniform vec2 uSize;     // viewport, page pixels
 uniform float uScale;   // target pixels per page pixel
 uniform float uLineWidth;
 flat out uint vWord;
-flat out float vFog;
-uniform vec2 uFogRange; // log2 depth: no fog .. full fog
+out float vDist;
 
 // camera space -> clip: x = cx + 256 X / Z, y = cy + 256 Y / Z (viewport pixels, y down)
 vec4 camClip(vec3 p) {
@@ -41,7 +40,7 @@ vec4 camClip(vec3 p) {
 void main() {
     int kind = int(aInfo.x + 0.5);
     vWord = uint(aInfo.y + 0.5);
-    vFog = aDepth <= 0.0 || uFogRange.y <= uFogRange.x ? 0.0 : clamp((log2(aDepth) - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
+    vDist = aFogScale < 0.0 ? -1.0 : position.z * aFogScale;
     if (kind == 0) {
         gl_Position = camClip(position);
     } else if (kind == 2) {
@@ -63,7 +62,8 @@ precision highp float;
 precision highp int;
 precision highp usampler2D;
 flat in uint vWord;
-flat in float vFog;
+in float vDist;
+uniform vec2 uFogRange; // log2 distance: no fog .. full fog
 uniform usampler2D uDst;
 uniform float uFogSteps;
 uniform float uDither;  // target pixels per checkerboard cell
@@ -84,7 +84,8 @@ void main() {
     // the fog step in the high byte; between steps every other pixel takes the next one
     uint fog = 0u;
     if (uFogSteps > 0.0) {
-        float f = vFog * uFogSteps;
+        float v = vDist <= 0.0 ? 0.0 : clamp((log2(vDist) - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
+        float f = v * uFogSteps;
         bool par = ((int(gl_FragCoord.x) ^ int(gl_FragCoord.y)) & 1) == 1;
         fog = uint(floor(f + (par ? 0.5 : 0.0)));
     }
@@ -203,8 +204,8 @@ export class GlView {
     private readonly paletteTex: THREE.DataTexture;
     /** Checkerboard cell in target pixels: 1 (fine) or the scale (the original's pixels). */
     dither = 1;
-    /** Stepped fog (not in the original): steps (0 = off) between log2 depths near .. far, towards the horizon's sky colour. */
-    fog = { steps: 0, near: 24, far: 29.5 };
+    /** Stepped fog (not in the original): steps (0 = off) between log2 distances near .. far (sort-key units), towards the horizon's sky colour. */
+    fog = { steps: 0, near: 6, far: 11.5 };
     /** Colours of an older adapter (not in the original): the screen dithered to these (RGB 0-255). */
     era: number[][] | null = null;
 
@@ -292,7 +293,7 @@ export class GlView {
         this.drawGeo.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0));
         this.drawGeo.setAttribute('aOther', new THREE.InterleavedBufferAttribute(buf, 3, 3));
         this.drawGeo.setAttribute('aInfo', new THREE.InterleavedBufferAttribute(buf, 3, 6));
-        this.drawGeo.setAttribute('aDepth', new THREE.InterleavedBufferAttribute(buf, 1, 9));
+        this.drawGeo.setAttribute('aFogScale', new THREE.InterleavedBufferAttribute(buf, 1, 9));
         const u = this.drawMat.uniforms;
         u.uCenter.value.set(s.cx, s.cy);
         u.uSize.value.set(s.w, s.h);
