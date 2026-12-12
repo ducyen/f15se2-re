@@ -6,7 +6,7 @@ import { comm } from './comm';
 import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { drawHudWorldOverlay, rasterize3DWorld, setViewPosition, setup3DTransform, shapeModel, updateTargetLock } from './vgdraw';
 import { load3DAll, loadRegionShapes, loadRegionTerrain, lookupTileEntry } from './vgload';
-import { roadOptions, setRoadContext } from './vg3dx';
+import { isRiverPolygon, roadOptions, setRiverClip, setRoadContext } from './vg3dx';
 import { drv_160, drv_1bf, drv_1ec, drv_1fb, drv_296, drv_29b, drv_2a0, openBlitClosePic, projectSceneObject, sub_1001_032a, transformAndCullObject } from './vgext';
 void D; void ADDR; void mem; void comm; void at;
 
@@ -85,7 +85,10 @@ export function waitFrameSync(frames: number = 0): void {
     }
 }
 
+/** Tests: draw the world from this point instead (x, y, z >= 0). */
+export const viewOverride = { x: -1, y: -1, z: -1 };
 export function projectObjects(heading: number = 0, rangeGate: number = 0, worldX: number = 0, worldY: number = 0, worldZ: number = 0): void {
+    if (viewOverride.x >= 0) [worldX, worldY, worldZ] = [viewOverride.x, viewOverride.y, viewOverride.z];
     heading = i16(heading);
     rangeGate = i16(rangeGate);
     let gridX: number = 0;
@@ -107,6 +110,7 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
     }
     dirSector = i16((u16((-heading) + 0x1000)) >> 13);
     if (roadOptions.wide) setRoadContext(0, roadCandidates());
+    setRiverClip(roadOptions.rivers && fine ? riverSquares(rangeGate, dirSector, worldX, worldY, worldZ) : []);
     D.curLod = 4;
     // goto outer_test: the first pass skips the decrement
     let first = true;
@@ -193,6 +197,31 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
             }
         }
     } while (1);
+}
+
+/**
+ * Not in the original: the LOD 1 tiles of this frame that hold a river polygon, as squares
+ * (LOD 1 units) in drawShape's frame, as projectObjects' LOD 1 pass places them (vg3dx.ts).
+ */
+function riverSquares(rangeGate: number, dirSector: number, worldX: number, worldY: number, worldZ: number): number[][] {
+    const out: number[][] = [];
+    if (D.lodObjectCount[1] === 0 || u32(scaleCoordToLod(1, worldZ)) >= 0x7fff) return out;
+    const sx = i32(scaleCoordToLod(1, worldX)), sy = i32(scaleCoordToLod(1, worldY));
+    const tileX = i16(u32(sx) >>> 12), fracX = i16(i16(sx) & 0xfff), tileY = i16(u32(sy) >>> 12), fracY = i16(i16(sy) & 0xfff);
+    for (let k = 0; k < 9; k++) {
+        const near = i16(rangeGate) < 0xd555; // as projectObjects compares it
+        const gx = i16(near ? D.neighborGridX[k] : D.dirGridOffsets[dirSector * 9 + k]);
+        const gy = i16(near ? D.neighborGridY[k] : D.dirGridOffsets[((dirSector + 2) & 7) * 9 + k]);
+        const cell = i16(process3dg(1, tileX + gx, tileY + gy));
+        if (cell === -1) continue;
+        let e = D.tileEntries[32 + cell], river = false;
+        for (let n = 0; n < D.tileEntryCount[32 + cell]; n++, e = ptrAdd(e, 7)) if (isRiverPolygon(at(TileEntry, e).shape)) river = true;
+        if (!river) continue;
+        // the eye from the tile's centre; the centre is at (-lx, -ly), drawn at x = -lx, z = ly
+        const lx = fracX - (gx << 12) - 0x800, ly = fracY - (gy << 12) - 0x800;
+        out.push([-lx - 0x800, -lx + 0x800, ly - 0x800, ly + 0x800]);
+    }
+    return out;
 }
 
 /** Not in the original: the shapes the LOD 2 and 3 grids place (render/roads.ts). */

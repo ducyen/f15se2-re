@@ -7,7 +7,7 @@ import { comm } from './comm';
 import { MK_FP, i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { projectObjects } from './vg3d';
 import { glFog, glNewView } from './glscene';
-import { skyPass } from './vg3dx';
+import { setRoadContext, skyPass } from './vg3dx';
 import { isqrt } from './vgflight';
 import { findNearestTileObject, printError } from './vgload';
 import { blitSprite, clearMfdSide, damageFactor, drawMfdLine, drawScreenLine, drawString, drawStringActivePage2, drawViewDirection, drawViewLine, setMfdColor, showMessage } from './vgmfd';
@@ -1449,6 +1449,8 @@ export function drawQueuedObjects(): void {
         D.objShade = u8(at(DrawEntry, e).lod);
         glFog.scale = 4 ** ((glFog.entryLod.get(e) ?? 4) - 4); // not in the original: the WebGL view's fog
         D.objShape = at(DrawEntry, e).shape & 0x7fff;
+        // not in the original: wide roads and rivers know the grid of a queued terrain shape
+        setRoadContext(D.objShape >> 8 === 1 ? glFog.entryLod.get(e) ?? 0 : 0);
         D.objRelX = at(DrawEntry, e).relX;
         D.objRelY = at(DrawEntry, e).relY;
         D.objRelZ = at(DrawEntry, e).relZ;
@@ -1526,6 +1528,7 @@ export function drawQueuedObjects(): void {
         }
     }
     glFog.scale = -1;
+    setRoadContext(0);
 }
 
 export function buildRotationMatrix(m: any = 0, head: number = 0, pitch: number = 0, roll: number = 0): void {

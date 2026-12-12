@@ -43,6 +43,7 @@ const soundSel = pref('sound', 'adlib', () => {});
 pref('volume', '1', v => audio.setVolume(Number(v)));
 pref('shape', '43', v => canvas.classList.toggle('square', v === '85'));
 pref('roads', 'wide', v => { roadOptions.wide = v === 'wide'; });
+pref('rivers', 'clean', v => { roadOptions.rivers = v === 'clean'; });
 
 // the 3D view: the original's software renderer, or three.js at k times the resolution
 const glCanvas = $<HTMLCanvasElement>('gl');

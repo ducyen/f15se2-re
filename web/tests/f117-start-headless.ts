@@ -27,6 +27,8 @@ console.log(`START exit ${code.toString(16)}: theater ${comm.gameData.theater} t
 if (process.env.F117_DAY) comm.commData.nightMission = 0;
 // F117_ROADS: wide roads (render/roads.ts)
 if (process.env.F117_ROADS) (await import('../src/f117/vg3dx')).roadOptions.wide = true;
+// F117_RIVERS: no river lines over the river polygons (vg3dx.ts)
+if (process.env.F117_RIVERS) (await import('../src/f117/vg3dx')).roadOptions.rivers = true;
 loadVgame(files);
 vgStart();
 console.log('VGAME started: aircraftCount', D.aircraftCount);
@@ -39,7 +41,7 @@ for (let f = 0; f < frames; f++) {
     // F117_CLEARVIEW: a black view, to see the HUD alone
     if (process.env.F117_CLEARVIEW) { const { gfx } = await import('../src/c/gfx'); gfx.pages[1].fill(0, 0, D.viewHeight * 320); }
     const more = vgStep();
-    if (process.env.F117_STATS && f % 20 === 0) { const { shapeStats: s } = await import("../src/f117/vg3dx"); console.log("shapes", s.calls, s.drawn, "roads", s.roads, [...s.segs].slice(0, 30).join(" ")); s.calls = s.drawn = s.roads = 0; s.segs.clear(); }
+    if (process.env.F117_STATS && f % 20 === 0) { const { shapeStats: s } = await import("../src/f117/vg3dx"); console.log("shapes", s.calls, s.drawn, "roads", s.roads, "river lines", s.riverLines, "cut", s.riverCut, "squares", s.riverSquares, [...s.segs].slice(0, 30).join(" ")); s.calls = s.drawn = s.roads = s.riverLines = s.riverCut = s.riverSquares = 0; s.segs.clear(); }
     if (f % 10 === 0 || !more) console.log(`#${f} ri ${D.rollInput} pi ${D.pitchInput} x ${D.ourX} z ${D.ourZ} alt ${D.ourAlt} head ${D.ourHead & 0xffff} pitch ${D.ourPitch} spd ${D.ourSpeed} sx ${D.startX} sz ${D.startZ} st ${D.statusFlags} w3660 ${D.word_3660}`);
     if (!more) break;
 }

@@ -5,6 +5,9 @@ import { comm } from './comm';
 import { MK_FP, i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { process3dg, scaleCoordToLod } from './vg3d';
 import { loadFile } from './vgdraw';
+import { setRiverShapes } from './vg3dx';
+import { host } from '../egame/host';
+import { cstr } from '../c/cstd';
 import { drawStringActivePage } from './vgmfd';
 import { FP_OFF, FP_SEG, abs, fclose, fopen, fread, getch, memcpy, strcpy } from './vgext';
 void D; void ADDR; void mem; void comm; void at;
@@ -20,6 +23,7 @@ export function loadRegionShapes(name_: any = 0): void {
     strcpyFromDot(name_, D.strExt3dx);
     if ((seg = u16(loadFile(name_))) !== 0) {
         pn = MK_FP(D.shapesSeg = seg, 0);
+        setRiverShapes(host.files?.get(cstr(name_))); // not in the original: rivers (vg3dx.ts)
         D.shapeCount = peek_i16(((__t: any) => (pn = ptrAdd(__t, +2), __t))(pn), 0);
         pn = ptrAdd(pn, ((D.shapeCount + 1) * 2));
         q = pn;

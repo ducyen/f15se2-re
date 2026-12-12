@@ -22,10 +22,44 @@ import { insertDrawEntry } from './vgdraw';
 import { sub_1088_0120 } from './vgext';
 import { glLine, glPolygon, glScenes, glScreenPolygon } from './glscene';
 import { ROAD_PIECE, ROAD_WIDTH_F117, isRoadSegs, roadPolygons } from '../render/roads';
+import { parse3DX } from '../data/shape3dx';
 
 // ---------------------------------------------------------------- wide roads (not in the original, render/roads.ts)
 /** Draw the road networks as strips under their lines. */
-export const roadOptions = { wide: false };
+export const roadOptions = { wide: false, rivers: false };
+
+// ---------------------------------------------------------------- rivers (not in the original)
+/**
+ * Near the eye the LOD 1 grid draws rivers as polygons (colour 39h); the LOD 2 and 3 grids
+ * draw the same rivers as lines (colour FAh). Their near branch is empty to keep the lines
+ * off the polygons, but a long river shape whose centre is far away still draws its line
+ * across them. With roadOptions.rivers those lines skip the LOD 1 tiles that hold a river
+ * polygon (squares in LOD 1 units, in drawShape's frame: x right, z ahead of the eye).
+ */
+const RIVER_LINE = 0xfa;
+const RIVER_POLY = 0x39;
+let riverPolys = new Set<number>();
+let riverClip: number[][] = [];
+/** The theatre's .3DX: which shapes are river polygons (ground faces all in colour 39h). */
+export function setRiverShapes(bytes: Uint8Array | undefined): void {
+    riverPolys = new Set();
+    if (!bytes) return;
+    try {
+        parse3DX(bytes).forEach((s, id) => {
+            const b = s.lods.find(l => l.body && l.level === 128)?.body;
+            if (!b || !b.vertices.every(v => v.y === 0)) return;
+            const prims = b.lists.flatMap(l => l.prims);
+            if (prims.length && prims.every(p => p.type === 'face' && p.color === RIVER_POLY)) riverPolys.add(id);
+        });
+    } catch {
+        riverPolys = new Set();
+    }
+}
+export const isRiverPolygon = (shape: number) => riverPolys.has(shape & 0x7f);
+export function setRiverClip(squares: number[][]): void {
+    riverClip = squares;
+    shapeStats.riverSquares += squares.length;
+}
 /** While projectObjects draws tile objects: their LOD grid (0 otherwise) and the road candidates (shapes of the LOD 2/3 grids). */
 let roadLod = 0;
 let roadCandidates: Set<number> = new Set();
@@ -147,15 +181,22 @@ export function sub_11eb_000c(m: CPtr, sky: number): void {
 
 /** 11eb:0f9b: the shared points of the model segment (its entry past the last shape) in camera space. */
 let shared: number[][] = [];
+/** The same points in model units (wide roads, rivers). */
+let sharedModel: number[][] = [];
 export function sub_11eb_0f9b(): void {
     shared = [];
+    sharedModel = [];
     const base = ru16(MODEL_SEG) * 16;
     const u = (o: number) => conv[base + o] | (conv[base + o + 1] << 8);
     const s = (o: number) => i16(u(o));
     const count = u(0);
     const p = u(u(count * 2 + 2));
     const n = u(p);
-    for (let i = 0; i < n; i++) shared.push(mulVecRaw([s(p + 2 + 6 * i), s(p + 4 + 6 * i), s(p + 6 + 6 * i)], cam));
+    for (let i = 0; i < n; i++) {
+        const v = [s(p + 2 + 6 * i), s(p + 4 + 6 * i), s(p + 6 + 6 * i)];
+        sharedModel.push(v);
+        shared.push(mulVecRaw(v, cam));
+    }
 }
 
 // ---------------------------------------------------------------- objects (e8a2 / e7ac)
@@ -274,7 +315,7 @@ function eyeOf(m: number[], p: number[]): number[] {
     return [0, 1, 2].map(j => v[0] * inv[j] + v[1] * inv[3 + j] + v[2] * inv[6 + j]);
 }
 
-export const shapeStats = { calls: 0, drawn: 0, faces: 0, roads: 0, segs: new Map<string, number>() };
+export const shapeStats = { calls: 0, drawn: 0, faces: 0, roads: 0, riverLines: 0, riverCut: 0, riverSquares: 0, segs: new Map<string, number>() };
 function drawShape(shape: number, x: number, y: number, z: number, objM: number[], camFlags: number, draw: boolean): void {
     shapeStats.calls++;
     { const k = ru16(MODEL_SEG).toString(16) + ":" + shape; shapeStats.segs.set(k, (shapeStats.segs.get(k) ?? 0) + 1); }
@@ -387,6 +428,7 @@ function drawShape(shape: number, x: number, y: number, z: number, objM: number[
             const k = u8(si++);
             const q = shared[k];
             if (q) verts[k] = [q[0] + P[0], q[1] + P[1], q[2] + P[2]];
+            if (sharedModel[k]) model[k] = sharedModel[k];
         }
     } else {
         let g = groups[0], n = 0;
@@ -412,6 +454,11 @@ function drawShape(shape: number, x: number, y: number, z: number, objM: number[
 
     shapeStats.drawn++;
     const ctx: DrawCtx = { u8, edges, verts, flag, colors: ru16(COLOR_TABLE_PTR) };
+    // one group: terrain shapes are placed without rotation (angles 0), as for the wide roads
+    if (groupCount <= 1) {
+        ctx.model = model;
+        ctx.pos = pos;
+    }
     if (planeCount === 0 && roadOptions.wide && roadLod > 0 && groupCount <= 1 && roadCandidates.has(shape)) drawRoadStrips(ctx, si, model, groups[0]);
     if (planeCount === 0) drawList(ctx, si);
     else for (const p of order) drawList(ctx, u(si + 2 * p));
@@ -451,6 +498,9 @@ function bspOrder(u8: (o: number) => number, si: number, visible: boolean[]): nu
 
 // ---------------------------------------------------------------- primitives (12b9d)
 interface DrawCtx {
+    /** Model vertices and the shape's position (layer units), for shapes without moving parts. */
+    model?: number[][];
+    pos?: number[];
     u8: (o: number) => number;
     edges: [number, number][];
     verts: (number[] | null)[];
@@ -530,8 +580,13 @@ function drawList(ctx: DrawCtx, si: number): void {
         }
         if (op & 0x40) {
             const k = op & 0x1f;
-            setColorWord(colorOf(ctx, u8(si++)));
-            for (let i = 0; i < k; i++) drawEdge(ctx, u8(si++));
+            const raw = u8(si++);
+            setColorWord(colorOf(ctx, raw));
+            const clip = raw === RIVER_LINE && roadOptions.rivers && roadLod >= 2 && riverClip.length > 0 && ctx.model;
+            for (let i = 0; i < k; i++) {
+                if (clip) drawEdgeOutside(ctx, u8(si++));
+                else drawEdge(ctx, u8(si++));
+            }
             continue;
         }
         const n = op;
@@ -555,8 +610,46 @@ function drawList(ctx: DrawCtx, si: number): void {
 function drawEdge(ctx: DrawCtx, e: number): void {
     const ed = ctx.edges[e];
     if (!ed) return;
-    let a = ctx.verts[ed[0]], b = ctx.verts[ed[1]];
+    const a = ctx.verts[ed[0]], b = ctx.verts[ed[1]];
     if (!a || !b) return;
+    drawSegment(a, b);
+}
+/** A river line without its parts over the LOD 1 river tiles (riverClip). */
+function drawEdgeOutside(ctx: DrawCtx, e: number): void {
+    const ed = ctx.edges[e];
+    if (!ed) return;
+    const a = ctx.verts[ed[0]], b = ctx.verts[ed[1]], ma = ctx.model![ed[0]], mb = ctx.model![ed[1]];
+    if (!a || !b) return;
+    if (!ma || !mb) return drawSegment(a, b);
+    const k = ROAD_SCALE[roadLod], p = ctx.pos!;
+    const ax = (p[0] + ma[0]) * k, az = (p[2] + ma[2]) * k, dx = (p[0] + mb[0]) * k - ax, dz = (p[2] + mb[2]) * k - az;
+    // the parts of the segment (0..1) inside each square
+    const inside: [number, number][] = [];
+    for (const [x0, x1, z0, z1] of riverClip) {
+        let t0 = 0, t1 = 1;
+        const slab = (o: number, d: number, lo: number, hi: number) => {
+            if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
+            let u = (lo - o) / d, v = (hi - o) / d;
+            if (u > v) [u, v] = [v, u];
+            t0 = Math.max(t0, u);
+            t1 = Math.min(t1, v);
+            return t0 < t1;
+        };
+        if (slab(ax, dx, x0, x1) && slab(az, dz, z0, z1)) inside.push([t0, t1]);
+    }
+    shapeStats.riverLines++;
+    if (inside.length) shapeStats.riverCut++;
+    inside.sort((u, v) => u[0] - v[0]);
+    const at = (t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    let t = 0;
+    for (const [s0, s1] of inside) {
+        if (s0 > t) drawSegment(at(t), at(s0));
+        t = Math.max(t, s1);
+    }
+    if (t < 1) drawSegment(t > 0 ? at(t) : a, b);
+}
+/** A line between two camera-space (raw) points, clipped at the near plane. */
+function drawSegment(a: number[], b: number[]): void {
     const n = near();
     if (a[2] < n && b[2] < n) return;
     if (a[2] < n) a = cut(a, b);
