@@ -15,7 +15,7 @@ import { D } from '../vgdata.generated';
 import { dac, ExitSignal, sound, vgKeyScan } from '../vgext';
 import { F117Sound, type F117SoundDevice } from './f117sound';
 import { TICK_HZ, timerTick } from '../vgtimer';
-import { roadOptions } from '../vg3dx';
+import { reliefState, roadOptions } from '../vg3dx';
 import { glBeginFrame, glScenes } from '../glscene';
 import { ERAS, GlView } from './glview';
 import { LAYER_PAGE } from '../../c/gfx';
@@ -44,6 +44,7 @@ pref('volume', '1', v => audio.setVolume(Number(v)));
 pref('shape', '43', v => canvas.classList.toggle('square', v === '85'));
 pref('roads', 'wide', v => { roadOptions.wide = v === 'wide'; });
 pref('rivers', 'clean', v => { roadOptions.rivers = v === 'clean'; });
+pref('mountains', 'relief', v => { reliefState.enabled = v === 'relief'; }); // from the next theatre loaded
 
 // the 3D view: the original's software renderer, or three.js at k times the resolution
 const glCanvas = $<HTMLCanvasElement>('gl');

@@ -7,7 +7,7 @@ import { comm } from './comm';
 import { MK_FP, i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { projectObjects } from './vg3d';
 import { glFog, glNewView } from './glscene';
-import { setRoadContext, skyPass } from './vg3dx';
+import { reliefState, setRoadContext, skyPass } from './vg3dx';
 import { isqrt } from './vgflight';
 import { findNearestTileObject, printError } from './vgload';
 import { blitSprite, clearMfdSide, damageFactor, drawMfdLine, drawScreenLine, drawString, drawStringActivePage2, drawViewDirection, drawViewLine, setMfdColor, showMessage } from './vgmfd';
@@ -1406,6 +1406,7 @@ export function insertDrawEntry(): void {
     }
     at(DrawEntry, e).depth = D.objDepth >>> ((4 - D.curLod) << 1);
     glFog.entryLod.set(e, D.curLod); // not in the original: the WebGL view's fog
+    reliefState.entry.set(e, reliefState.cur); // not in the original: relief (vg3dx.ts)
     if ((D.curLod === 2) && (D.objRenderMode === 5)) {
         at(DrawEntry, e).depth = at(DrawEntry, e).depth + 0x200000;
     }
@@ -1513,7 +1514,9 @@ export function drawQueuedObjects(): void {
                 drawFlatShape(0x23, D.objRelX, D.objRelZ, -D.objRelY, D.objMatrix, D.mapCamera);
             }
         } else {
+            reliefState.cur = reliefState.entry.get(e) ?? null; // not in the original: relief (vg3dx.ts)
             drawFlatShape(u8(D.objShape), D.objRelX, D.objRelZ, -D.objRelY, D.objMatrix, D.mapCamera);
+            reliefState.cur = null;
             if (D.objShape < 0x100) {
                 if (D.objShape === 0x25) {
                     if (!(peek_i16(D.projPtr, (1) * 2) & 0x8080)) {

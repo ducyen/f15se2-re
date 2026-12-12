@@ -42,9 +42,11 @@ export interface ReliefFace {
 export interface ReliefSolid {
     id: number;
     lod: number;
-    /** World position of the shape origin. */
+    /** World position of the shape origin, and the grid's scale (world units per grid unit). */
     x: number;
     y: number;
+    z: number;
+    k: number;
     /** Bounding box (world). */
     x0: number;
     x1: number;
@@ -63,6 +65,8 @@ export interface ReliefSolid {
      */
     colA: number;
     colB: number;
+    /** More than two colours: each triangle takes the colour of the nearest face direction. */
+    manyColors: boolean;
     axis: [number, number];
     sA: number;
     sB: number;
@@ -82,9 +86,21 @@ function detailBody(shape: Shape): (ShapeBody & MeshBody) | null {
     return null;
 }
 
-interface ModelFace {
-    pts: Vertex[];
+/** A face of a shape in its model units: x east, y north, z up. */
+export interface ModelFace {
+    pts: { x: number; y: number; z: number }[];
     color: number;
+}
+
+/** A shape placed on a terrain grid (that grid's units: k world units each). */
+export interface ReliefPlacement {
+    lod: number;
+    k: number;
+    /** Position in the grid's units (the layer coordinate: tile * 1000h + 800h + offset). */
+    x: number;
+    y: number;
+    z: number;
+    faces: ModelFace[];
 }
 
 /** The upward faces of a body if it is relief (a sorted solid without walls), else null. */
@@ -95,7 +111,6 @@ export function reliefFaces(body: ShapeBody): ModelFace[] | null {
     v = null;
     if (body.kind === 'mesh' && body.sortFlag && body.planes.length >= 3 && Array.isArray(body.prims)) {
         const faces: ModelFace[] = [];
-        let ok = true;
         for (const p of body.prims) {
             if (p.type !== 'face') continue;
             // the face's vertices in edge order
@@ -108,16 +123,30 @@ export function reliefFaces(body: ShapeBody): ModelFace[] | null {
                     if (!pts.includes(vtx)) pts.push(vtx);
                 }
             }
+            faces.push({ pts, color: p.color });
+        }
+        v = reliefOf(faces, body.vertices);
+    }
+    reliefCache.set(body, v);
+    return v;
+}
+
+/**
+ * The upward faces of a solid if it is relief, else null: no walls (buildings stay solids),
+ * one or two colours (the lit and the shaded side; F-117A shades each side), not a flat table, nothing below ground.
+ */
+export function reliefOf(all: ModelFace[], vertices: { x: number; y: number; z: number }[], maxColors = 2): ModelFace[] | null {
+    const faces: ModelFace[] = [];
+    {
+        for (const f of all) {
+            const pts = f.pts;
             if (pts.length < 3) continue;
             if (pts.every(q => q.z === 0)) continue; // base
             const n = newell(pts);
             const len = Math.hypot(n[0], n[1], n[2]);
             if (len === 0) continue;
-            if (Math.abs(n[2]) / len < 0.5) {
-                ok = false; // a wall or a cliff: a building or a special, not a hill
-                break;
-            }
-            faces.push({ pts: sortAround(pts), color: p.color });
+            if (Math.abs(n[2]) / len < 0.5) return null; // a wall or a cliff: a building or a special, not a hill
+            faces.push({ pts: sortAround(pts), color: f.color });
         }
         const colors = new Set(faces.map(f => f.color));
         const sloped = faces.some(f => {
@@ -125,14 +154,13 @@ export function reliefFaces(body: ShapeBody): ModelFace[] | null {
             return Math.abs(n[2]) / Math.hypot(n[0], n[1], n[2]) < 0.99;
         });
         // hills: one or two colours (the lit and the shaded side), not flat tables
-        if (ok && sloped && colors.size <= 2 && faces.length >= 2 && body.vertices.every(q => q.z >= 0) && body.vertices.some(q => q.z > 0)) v = faces;
+        if (sloped && colors.size <= maxColors && faces.length >= 2 && vertices.every(q => q.z >= 0) && vertices.some(q => q.z > 0)) return faces;
     }
-    reliefCache.set(body, v);
-    return v;
+    return null;
 }
 
 /** Newell normal of a polygon (any vertex order). */
-function newell(pts: Vertex[]): [number, number, number] {
+function newell(pts: ModelFace['pts']): [number, number, number] {
     const c = sortAround(pts);
     let nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < c.length; i++) {
@@ -145,7 +173,7 @@ function newell(pts: Vertex[]): [number, number, number] {
 }
 
 /** Vertices ordered around their centroid in the x-y plane (faces of convex solids). */
-function sortAround(pts: Vertex[]): Vertex[] {
+function sortAround<T extends { x: number; y: number }>(pts: T[]): T[] {
     const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length, cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
     return [...pts].sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx));
 }
@@ -196,7 +224,16 @@ export class Relief {
     /** Solids by grid and place in that grid's units (lod|x|y). */
     private readonly byPlace = new Map<string, ReliefSolid>();
 
-    constructor(terrain: TerrainGrid, shape: (index: number) => Shape | null) {
+    constructor(placements: ReliefPlacement[]) {
+        for (const p of placements) {
+            this.add(p.lod, p.x * p.k, p.y * p.k, p.z * p.k, p.k, p.faces);
+            this.byPlace.set(`${p.lod}|${p.x}|${p.y}`, this.solids[this.solids.length - 1]);
+        }
+    }
+
+    /** F-15: the relief shapes the terrain grids place. */
+    static fromTerrain(terrain: TerrainGrid, shape: (index: number) => Shape | null): Relief {
+        const placements: ReliefPlacement[] = [];
         const shapeFaces = new Map<number, ModelFace[] | null>();
         const facesOf = (index: number) => {
             if (!shapeFaces.has(index)) {
@@ -216,12 +253,11 @@ export class Relief {
                     for (const o of terrain.tiles[lod]?.[cell] ?? []) {
                         const mf = facesOf(o.shape & 0x7f);
                         if (!mf) continue;
-                        const ox = (tx * 0x1000 + 0x800 + o.x) * k, oy = (ty * 0x1000 + 0x800 + o.y) * k, oz = o.z * k;
-                        this.add(lod, ox, oy, oz, k, mf);
-                        this.byPlace.set(`${lod}|${tx * 0x1000 + 0x800 + o.x}|${ty * 0x1000 + 0x800 + o.y}`, this.solids[this.solids.length - 1]);
+                        placements.push({ lod, k, x: tx * 0x1000 + 0x800 + o.x, y: ty * 0x1000 + 0x800 + o.y, z: o.z, faces: mf });
                     }
                 }
         }
+        return new Relief(placements);
     }
 
     private add(lod: number, ox: number, oy: number, oz: number, k: number, mf: ModelFace[]) {
@@ -254,7 +290,7 @@ export class Relief {
         const pts: [number, number][] = [];
         for (const f of faces) for (let i = 0; i < f.xs.length; i++) pts.push([f.xs[i], f.ys[i]]);
         const hull = convexHull(pts);
-        const s: ReliefSolid = { id: this.solids.length, lod, x: ox, y: oy, x0, x1, y0, y1, top, faces, hx: hull.map(p => p[0]), hy: hull.map(p => p[1]), convex: true, ...shadeAxis(faces), warp: 0, warpWl: 1, n: CELLS[lod], H: new Float32Array(0) };
+        const s: ReliefSolid = { id: this.solids.length, lod, x: ox, y: oy, z: oz, k, x0, x1, y0, y1, top, faces, hx: hull.map(p => p[0]), hy: hull.map(p => p[1]), convex: true, ...shadeAxis(faces), manyColors: new Set(faces.map(f => f.color)).size > 2, warp: 0, warpWl: 1, n: CELLS[lod], H: new Float32Array(0) };
         s.warp = WARP * Math.min(x1 - x0, y1 - y0);
         s.warpWl = Math.max(512, Math.min(x1 - x0, y1 - y0) / 3);
         s.x0 -= s.warp;
@@ -355,6 +391,24 @@ export class Relief {
         for (const s of this.near(x, y)) z = Math.max(z, this.surface(s, x, y));
         return z;
     }
+}
+
+/** The colour of a surface triangle with normal (nx, ny, nz) (any winding): the solid's split. */
+export function reliefColor(s: ReliefSolid, nx: number, ny: number, nz: number): number {
+    if (s.colA === s.colB) return s.colA;
+    if (nz < 0) [nx, ny, nz] = [-nx, -ny, -nz];
+    const len = Math.hypot(nx, ny, nz) || 1;
+    if (s.manyColors) {
+        // more than two colours (a shade per side): the colour of the face it looks most like
+        let best = s.faces[0], bd = -Infinity;
+        for (const f of s.faces) {
+            const d = (f.n[0] * nx + f.n[1] * ny + f.n[2] * nz) / len;
+            if (d > bd) [bd, best] = [d, f];
+        }
+        return best.color;
+    }
+    const proj = (nx * s.axis[0] + ny * s.axis[1]) / len;
+    return (proj - s.sB) / (s.sA - s.sB) >= 0.5 ? s.colA : s.colB;
 }
 
 /** The lit/shaded split of a solid's faces (see ReliefSolid.axis). */

@@ -6,7 +6,8 @@ import { comm } from './comm';
 import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, peek_i8, peek_u8, peek_i16, peek_u16, peek_i32, peek_u32, poke_i8, poke_u8, poke_i16, poke_u16, poke_i32, poke_u32 } from '../c/cstd';
 import { drawHudWorldOverlay, rasterize3DWorld, setViewPosition, setup3DTransform, shapeModel, updateTargetLock } from './vgdraw';
 import { load3DAll, loadRegionShapes, loadRegionTerrain, lookupTileEntry } from './vgload';
-import { isRiverPolygon, roadOptions, setRiverClip, setRoadContext } from './vg3dx';
+import { isRiverPolygon, reliefState, roadOptions, setRiverClip, setRoadContext, terrainShapeFaces } from './vg3dx';
+import { Relief, type ModelFace, type ReliefPlacement, reliefOf } from '../world/relief';
 import { drv_160, drv_1bf, drv_1ec, drv_1fb, drv_296, drv_29b, drv_2a0, openBlitClosePic, projectSceneObject, sub_1001_032a, transformAndCullObject } from './vgext';
 void D; void ADDR; void mem; void comm; void at;
 
@@ -109,6 +110,8 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
         fine = i16(1);
     }
     dirSector = i16((u16((-heading) + 0x1000)) >> 13);
+    // not in the original: the eye under the relief's surface is inside a solid (vgview.ts)
+    if (reliefState.field && i32(worldZ) < reliefState.field.height(u32(worldX), u32(worldY))) D.posVisibleFlag = D.posVisibleFlag | 0x80;
     if (roadOptions.wide) setRoadContext(0, roadCandidates());
     setRiverClip(roadOptions.rivers && fine ? riverSquares(rangeGate, dirSector, worldX, worldY, worldZ) : []);
     D.curLod = 4;
@@ -184,8 +187,11 @@ export function projectObjects(heading: number = 0, rangeGate: number = 0, world
                             shape = i16(at(TileEntry, D.curTileEntry).shape);
                         }
                         setRoadContext(D.curLod); // not in the original: wide roads
+                        // not in the original: a mountain drawn as relief (world/relief.ts)
+                        reliefState.cur = reliefState.field && D.curLod >= 2 && !(shape & 0x8000) ? reliefState.field.solidAt(D.curLod, ((tileX + gridX) << 12) + 0x800 + at(TileEntry, D.curTileEntry).x, ((tileY + gridY) << 12) + 0x800 + at(TileEntry, D.curTileEntry).y) : null;
                         projectSceneObject(shapeModel(shape | 0x100), 0, 0, 0, at(TileEntry, D.curTileEntry).x, at(TileEntry, D.curTileEntry).y, at(TileEntry, D.curTileEntry).z);
                         setRoadContext(0);
+                        reliefState.cur = null;
                         D.curTileEntry = ptrAdd(D.curTileEntry, +7);
                         ++D.objColorBase;
                     }
@@ -284,4 +290,34 @@ export function loadRegion3D(): void {
     loadRegionShapes(D.regnStr);
     loadRegionTerrain(D.regnStr);
     D.word_0ca8 = 0;
+    reliefState.field = reliefState.enabled ? buildRelief() : null; // not in the original
+}
+
+/** Not in the original: the relief shapes the LOD 2, 3 and 4 grids place (world/relief.ts). */
+const LOD_K = [0.5, 1, 4, 16, 64];
+function buildRelief(): Relief {
+    const facesOf = new Map<number, ModelFace[] | null>();
+    const placements: ReliefPlacement[] = [];
+    for (const lod of [2, 3, 4]) {
+        const lo = lod === 4 ? -2 : 0, hi = D.lodGridDim[lod] + lo;
+        for (let ty = lo; ty < hi; ty++)
+            for (let tx = lo; tx < hi; tx++) {
+                const cell = i16(process3dg(lod, tx, ty));
+                if (cell < 0) continue;
+                let e = D.tileEntries[lod * 32 + cell];
+                for (let n = 0; n < D.tileEntryCount[lod * 32 + cell]; n++, e = ptrAdd(e, 7)) {
+                    const t = at(TileEntry, e);
+                    if (t.shape & 0x80) continue; // its shape changes (lookupTileEntry)
+                    const model = D.shapeOffs[t.shape & 0x7f];
+                    if (model >> 8 !== 1) continue;
+                    if (!facesOf.has(model)) {
+                        const f = terrainShapeFaces(model & 0xff);
+                        facesOf.set(model, f ? reliefOf(f.faces, f.vertices, 4) : null);
+                    }
+                    const faces = facesOf.get(model);
+                    if (faces) placements.push({ lod, k: LOD_K[lod], x: (tx << 12) + 0x800 + t.x, y: (ty << 12) + 0x800 + t.y, z: t.z, faces });
+                }
+            }
+    }
+    return new Relief(placements);
 }

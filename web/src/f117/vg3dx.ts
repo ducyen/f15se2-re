@@ -23,6 +23,7 @@ import { sub_1088_0120 } from './vgext';
 import { glLine, glPolygon, glScenes, glScreenPolygon } from './glscene';
 import { ROAD_PIECE, ROAD_WIDTH_F117, isRoadSegs, roadPolygons } from '../render/roads';
 import { parse3DX } from '../data/shape3dx';
+import { type ModelFace, type Relief, type ReliefSolid, reliefColor } from '../world/relief';
 
 // ---------------------------------------------------------------- wide roads (not in the original, render/roads.ts)
 /** Draw the road networks as strips under their lines. */
@@ -199,6 +200,148 @@ export function sub_11eb_0f9b(): void {
     }
 }
 
+// ---------------------------------------------------------------- relief (not in the original, world/relief.ts)
+/**
+ * Mountains and hills as rough height-field solids: `field` is built from the terrain grids
+ * when a theatre loads (vg3d.ts), `cur` is the relief solid of the shape about to be drawn
+ * (set around projectSceneObject, and kept with a queued draw entry in `entry`).
+ */
+export const reliefState = { enabled: false, field: null as Relief | null, cur: null as ReliefSolid | null, entry: new Map<number, ReliefSolid | null>() };
+
+/**
+ * The faces of terrain shape idx (the segment of models 100h), its most detailed body, in
+ * model units turned to x east, y north, z up; null for moving or flat shapes.
+ */
+export function terrainShapeFaces(idx: number): { faces: ModelFace[]; vertices: { x: number; y: number; z: number }[] } | null {
+    const base = ru16(SHAPE_SEGS + 2) * 16;
+    const u8 = (o: number) => conv[base + (o & 0xffff)];
+    const u = (o: number) => u8(o) | (u8(o + 1) << 8);
+    const s = (o: number) => i16(u(o));
+    if (u(0) <= idx) return null;
+    const body = u(u(2 + 2 * idx) + 2);
+    let si = body + 2;
+    const groupCount = s(si);
+    si += 2;
+    if (groupCount > 1) return null;
+    const vertexCount = s(si);
+    const planeCount = s(si + 2);
+    si += 4;
+    const nPlanes = Math.abs(planeCount);
+    if (nPlanes < 4) return null;
+    for (let p = 0; p < nPlanes;) {
+        const w = u(si);
+        si += 2;
+        if (w >> 8 === 0x80) continue;
+        if (w === 0x8100) return null; // a conditional plane: a special
+        si += 8;
+        p++;
+    }
+    for (let p = 0; p < nPlanes; p++) si += 1 + u8(si);
+    if (planeCount < 0) si += 1 + 2 * nPlanes;
+    // vertices: model (x, y up, z = -north) -> (x, north, up)
+    const verts: ({ x: number; y: number; z: number } | undefined)[] = [];
+    const conv3 = (x: number, y: number, z: number) => ({ x, y: -z, z: y });
+    if (vertexCount < 0) {
+        const count = u(0);
+        const pool = u(u(count * 2 + 2));
+        const n = u(pool);
+        for (let i = 0; i < -vertexCount; i++) {
+            const k = u8(si++);
+            if (k < n) verts[k] = conv3(s(pool + 2 + 6 * k), s(pool + 4 + 6 * k), s(pool + 6 + 6 * k));
+        }
+    } else {
+        for (let n = 0; n < vertexCount; ) {
+            const w = u(si);
+            if (w >= 0x8000 && w < 0x8010) {
+                si += 2;
+                continue;
+            }
+            verts[n++] = conv3(i16(w), s(si + 2), s(si + 4));
+            si += 6;
+        }
+    }
+    const edgeCount = u(si);
+    si += 2;
+    const edges: [number, number][] = [];
+    for (let i = 0; i < edgeCount; i++) edges.push([u8(si + 2 * i), u8(si + 2 * i + 1)]);
+    si += 2 * edgeCount;
+    const faces: ModelFace[] = [];
+    const list = (q: number) => {
+        for (let guard = 0; guard < 4096; guard++) {
+            const op = u8(q++);
+            if (op === 0xff) return;
+            if (op & 0x80) {
+                q++; // a condition: its primitive is taken as drawn
+                continue;
+            }
+            if (op & 0x40) {
+                q += 1 + (op & 0x1f);
+                continue;
+            }
+            if (op & 0x20) {
+                q += (op & 0x1f) + 1;
+                continue;
+            }
+            const es: number[] = [];
+            for (let i = 0; i < op; i++) es.push(u8(q++));
+            const color = u8(q++);
+            if (color === 0xff) continue;
+            const loop = chain(edges, es);
+            if (!loop || loop.some(k => !verts[k])) continue;
+            faces.push({ pts: loop.map(k => verts[k]!), color });
+        }
+    };
+    for (let p = 0; p < nPlanes; p++) list(u(si + 2 * p));
+    return { faces, vertices: verts.filter(v => v !== undefined) };
+}
+
+/**
+ * A relief solid drawn in place of its shape at pos (the shape origin from the eye, model
+ * axes, its grid's units): its surface triangles that face the eye, far to near.
+ */
+function drawRelief(s: ReliefSolid, pos: number[], P: number[]): void {
+    const k = s.k, n = s.n, r = n + 1;
+    const eye = eyeOf(cam, P); // model axes: x, up, -north
+    const ex = eye[0], ey = -eye[2], ez = eye[1];
+    const loc: number[][] = [], camv: number[][] = [];
+    for (let j = 0; j <= n; j++)
+        for (let i = 0; i <= n; i++) {
+            const x = (s.x0 + ((s.x1 - s.x0) * i) / n - s.x) / k, y = (s.y0 + ((s.y1 - s.y0) * j) / n - s.y) / k, z = (s.H[j * r + i] - s.z) / k;
+            loc.push([x, y, z]);
+            const v = mulVecRaw([x, z, -y], cam);
+            camv.push([v[0] + P[0], v[1] + P[1], v[2] + P[2]]);
+        }
+    const tris: { v: number[]; color: number; depth: number }[] = [];
+    const tri = (a: number, b: number, c: number) => {
+        if (s.H[a] <= 0 && s.H[b] <= 0 && s.H[c] <= 0) return;
+        const A = loc[a], B = loc[b], C = loc[c];
+        const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        if (nz < 0) [nx, ny, nz] = [-nx, -ny, -nz];
+        if (nx * (ex - A[0]) + ny * (ey - A[1]) + nz * (ez - A[2]) <= 0) return; // its back
+        tris.push({ v: [a, b, c], color: reliefColor(s, nx, ny, nz), depth: camv[a][2] + camv[b][2] + camv[c][2] });
+    };
+    for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+            const q = j * r + i;
+            tri(q, q + 1, q + r);
+            tri(q + r + 1, q + r, q + 1);
+        }
+    tris.sort((a, b) => b.depth - a.depth);
+    const colors = ru16(COLOR_TABLE_PTR);
+    for (const t of tris) {
+        const mode = fillMode(setColorWord(ru16(colors + 2 * t.color)));
+        if (mode === false) continue;
+        gfx.fillPixel = mode;
+        try {
+            fillLoop(t.v.map(q => camv[q]));
+        } finally {
+            gfx.fillPixel = null;
+        }
+    }
+    void pos;
+}
+
 // ---------------------------------------------------------------- objects (e8a2 / e7ac)
 /** e8b5: (x, y, z) through the camera matrix; objDepth, objDistance; nonzero when culled. */
 export function transformAndCullObject(x: number, y: number, z: number): number {
@@ -343,6 +486,12 @@ function drawShape(shape: number, x: number, y: number, z: number, objM: number[
         if (solid) dv().setUint16(POS_VISIBLE, ru16(POS_VISIBLE) | 0x80, true);
     };
     if (!allPlanes && culled(P, radius)) return;
+    if (reliefState.cur && draw && !allPlanes) {
+        const rs = reliefState.cur;
+        reliefState.cur = null;
+        shapeStats.drawn++;
+        return drawRelief(rs, pos, P);
+    }
 
     // groups: matrix and position of each moving part
     const groupCount = s(si);

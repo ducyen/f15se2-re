@@ -154,7 +154,7 @@ export class Session {
         this.world = new WorldRenderer(this.lib, terrain, this.resolution);
         this.world.wideRoads = this.options.wideRoads ?? false;
         this.world.cleanRivers = this.options.rivers ?? false;
-        host.relief = this.options.relief ? new Relief(terrain, i => this.lib.shape(i)) : null;
+        host.relief = this.options.relief ? Relief.fromTerrain(terrain, i => this.lib.shape(i)) : null;
         this.world.relief = host.relief;
         this.world.tileShape = (lod, cell, sub, tx, ty) => {
             // the live tile entry: addTileEntry sets bit 7 of its shape byte when the object is destroyed

@@ -6,6 +6,7 @@ import { i8, u8, i16, u16, i32, u32, idiv, ptrAdd, ptrDiff, addrOf, cstrInit, pe
 import { process3dg, scaleCoordToLod } from './vg3d';
 import { rasterize3DWorld, setup3DTransform, transposeObjMatrix } from './vgdraw';
 import { abs, buildInverseRotationMatrix, drawFlatShape, drawShapeAt, drv_19c, drv_250 } from './vgext';
+import { reliefState } from './vg3dx';
 void D; void ADDR; void mem; void comm; void at;
 
 export function drawNearestTileObject(coord1: number = 0, coord2: number = 0, coord3: number = 0): void {
@@ -57,8 +58,10 @@ export function drawNearestTileObject(coord1: number = 0, coord2: number = 0, co
         D.modelSeg = D.shapeSegs[D.shapeOffs[at(TileEntry, D.curTileEntry).shape] >> 8];
         buildInverseRotationMatrix(0, 0, 0, D.objMatrix);
         transposeObjMatrix();
-        drawShapeAt(u8(D.shapeOffs[at(TileEntry, D.curTileEntry).shape]), D.objRelX, D.objRelZ, -D.objRelY, D.objMatrix);
+        if (!reliefState.field?.solidAt(4, (tileX << 12) + 0x800 + at(TileEntry, D.curTileEntry).x, (tileYm << 12) + 0x800 + at(TileEntry, D.curTileEntry).y)) drawShapeAt(u8(D.shapeOffs[at(TileEntry, D.curTileEntry).shape]), D.objRelX, D.objRelZ, -D.objRelY, D.objMatrix);
     }
+    // not in the original: the relief's surface (world/relief.ts); its solids are not drawn here
+    if (reliefState.field && i32(coord3) < reliefState.field.height(u32(coord1), u32(coord2))) D.posVisibleFlag = D.posVisibleFlag | 0x80;
 }
 
 export function renderMapTerrain(transform: any = 0, mapX: number = 0, mapY: number = 0, zoomShift: number = 0): void {
