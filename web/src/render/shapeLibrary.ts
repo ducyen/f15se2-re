@@ -52,6 +52,14 @@ export class ShapeLibrary {
         return g;
     }
 
+    /** Drop the GPU geometry of a body made for one frame or place (clipped rivers). */
+    release(body: ShapeBody): void {
+        const g = this.bodies.get(body);
+        if (!g) return;
+        g.geometry.dispose();
+        this.bodies.delete(body);
+    }
+
     /** Byte at an absolute offset in the model blob (e.g. g_world3dData[47], the horizon ground colour). */
     byteAt(offset: number): number {
         return this.file.data[offset] ?? 0;

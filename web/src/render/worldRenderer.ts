@@ -9,9 +9,10 @@
  */
 import * as THREE from 'three';
 import { COLOR_LUT_INIT, DIR_GRID_OFFSETS } from '../data/tables.generated';
-import { orderRuns, primVisible, selectLod, visiblePlaneMask, type Shape, type ShapeBody } from '../model/shape';
+import { orderRuns, primVisible, selectLod, visiblePlaneMask, type MeshBody, type Shape, type ShapeBody, type ShapeNode } from '../model/shape';
 import { LOD_SCALE, NEIGHBOR_X, NEIGHBOR_Y, TerrainGrid, scaleCoordToLod } from '../world/terrain';
 import { createShapeMaterial, createSkyMaterial, PaletteTexture } from './materials';
+import { clipRiverBody, isRiverLineBody, isRiverPolygonBody, RIVER_COLOR_F15 } from './rivers';
 import { coarseGridShapes, isRoadBody, ROAD_PIECE, ROAD_WIDTH, widenRoadBody } from './roads';
 import type { BodyGeometry } from './shapeGeometry';
 import type { ShapeLibrary } from './shapeLibrary';
@@ -121,6 +122,16 @@ export class WorldRenderer {
     insideSolid = 0;
     /** Not in the original: draw the road networks as strips ROAD_WIDTH wide under their lines (roads.ts). */
     wideRoads = false;
+    /** No river lines of the LOD 2/3 grids over the LOD 1 river polygons (render/rivers.ts). */
+    cleanRivers = false;
+    private riverRects: number[][] = [];
+    private riverKey = '';
+    private readonly riverPolyShape = new Map<number, boolean>();
+    /** Clipped river bodies by shape body, place and river tiles; dropped when not used in a frame. */
+    private readonly riverBodies = new Map<string, { body: ShapeBody; used: boolean }>();
+    private readonly bodyIds = new WeakMap<ShapeBody, number>();
+    private nextBodyId = 0;
+    private readonly layerEye = [0, 0];
     private roadCandidates: Set<number> | null = null;
     private readonly roadBodies = new Map<ShapeBody, (ShapeBody | null)[]>();
     /** The exact eye minus the LOD grid's rounded one, in its units: roads are placed from the exact eye (no jumps in width). */
@@ -286,6 +297,75 @@ export class WorldRenderer {
 
     private projectObjects(view: ViewState, settings: RenderSettings) {
         const dirSector = ((view.heading + 0x1000) & 0xffff) >> 13;
+        this.findRiverTiles(view, settings, dirSector);
+        for (const r of this.riverBodies.values()) r.used = false;
+        try {
+            this.projectLayers(view, settings, dirSector);
+        } finally {
+            for (const [k, r] of this.riverBodies) {
+                if (r.used) continue;
+                this.world.release(r.body);
+                this.riverBodies.delete(k);
+            }
+        }
+    }
+
+    /** The grid's tile pick as projectLayers makes it (sample s of LOD lod). */
+    private gridOffset(view: ViewState, settings: RenderSettings, dirSector: number, lod: number, s: number): [number, number] {
+        const highSamples = lod === 4 && settings.detail >= 2;
+        if (highSamples || toInt16(view.pitch) >= -0x2aab) return [DIR_GRID_OFFSETS[s + 9 * dirSector], DIR_GRID_OFFSETS[s + 9 * ((dirSector + 2) & 7)]];
+        return [NEIGHBOR_X[s], NEIGHBOR_Y[s]];
+    }
+
+    /** Not in the original: this frame's LOD 1 tiles that hold a river polygon, as world rectangles. */
+    private findRiverTiles(view: ViewState, settings: RenderSettings, dirSector: number) {
+        const rects: number[][] = [];
+        if (this.cleanRivers && scaleCoordToLod(1, view.z) < 0x7fff) {
+            const sx = scaleCoordToLod(1, view.x), sy = scaleCoordToLod(1, view.y);
+            const tileX = Math.floor(sx / 0x1000), tileY = Math.floor(sy / 0x1000);
+            for (let s = 0; s < 9; s++) {
+                if (settings.detail < 2 && s < 4) continue;
+                const [gx, gy] = this.gridOffset(view, settings, dirSector, 1, s);
+                const cell = this.terrain.cell(1, tileX + gx, tileY + gy);
+                if (cell === -1) continue;
+                const objs = this.terrain.tiles[1]?.[cell];
+                if (!objs?.some(o => this.isRiverPolygonShape(o.shape & 0x7f))) continue;
+                const x0 = (tileX + gx) * 0x1000 * LOD_SCALE[1], y0 = (tileY + gy) * 0x1000 * LOD_SCALE[1];
+                rects.push([x0, x0 + 0x1000 * LOD_SCALE[1], y0, y0 + 0x1000 * LOD_SCALE[1]]);
+            }
+        }
+        this.riverRects = rects;
+        this.riverKey = rects.map(r => r[0] + ',' + r[2]).join(';');
+    }
+
+    private isRiverPolygonShape(index: number): boolean {
+        let v = this.riverPolyShape.get(index);
+        if (v === undefined) {
+            const shape = this.world.shape(index);
+            const leaves = (n: ShapeNode): ShapeBody[] => (n.kind === 'lod' ? [...leaves(n.near), ...leaves(n.far)] : [n]);
+            v = !!shape && leaves(shape.root).some(b => isRiverPolygonBody(b, RIVER_COLOR_F15));
+            this.riverPolyShape.set(index, v);
+        }
+        return v;
+    }
+
+    /** A river line body clipped to outside this frame's river tiles (null: nothing left). */
+    private riverBody(body: ShapeBody & MeshBody, lod: number, rx: number, ry: number): ShapeBody | null {
+        let id = this.bodyIds.get(body);
+        if (id === undefined) this.bodyIds.set(body, (id = this.nextBodyId++));
+        const ox = this.layerEye[0] + rx, oy = this.layerEye[1] + ry;
+        const key = `${id}|${lod}|${ox}|${oy}|${this.riverKey}`;
+        let r = this.riverBodies.get(key);
+        if (!r) {
+            const clipped = clipRiverBody(body, ox, oy, LOD_SCALE[lod], this.riverRects);
+            r = { body: { ...clipped, sortFlag: body.sortFlag, spinSlot: body.spinSlot }, used: true };
+            this.riverBodies.set(key, r);
+        }
+        r.used = true;
+        return ((r.body as MeshBody).prims as unknown[]).length ? r.body : null;
+    }
+
+    private projectLayers(view: ViewState, settings: RenderSettings, dirSector: number) {
         for (let lod = settings.detail !== 0 ? 4 : 3; lod >= 1; lod--) {
             const sx = scaleCoordToLod(lod, view.x);
             const sy = scaleCoordToLod(lod, view.y);
@@ -298,6 +378,8 @@ export class WorldRenderer {
             this.roadShift[0] = view.x / scale - sx;
             this.roadShift[1] = view.y / scale - sy;
             this.roadShift[2] = Math.max(2, view.z / scale) - localZ;
+            this.layerEye[0] = sx;
+            this.layerEye[1] = sy;
             // Each LOD is rendered from its own rounded viewer position; place
             // objects relative to that so coarse terrain lines up as in the original.
             const highSamples = lod === 4 && settings.detail >= 2;
@@ -350,6 +432,11 @@ export class WorldRenderer {
                 ry -= this.roadShift[1];
                 rz -= this.roadShift[2];
             }
+        }
+        if (lod >= 2 && this.riverRects.length && isRiverLineBody(body, RIVER_COLOR_F15)) {
+            const clipped = this.riverBody(body, lod, rx, ry);
+            if (!clipped) return;
+            body = clipped;
         }
         const cmd = this.makeCmd(this.world, body, rx, ry, rz, scale, this.orientation(body, 0, 0, 0), c.depth);
         if (!cmd) return;

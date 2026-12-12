@@ -31,6 +31,8 @@ export interface SessionOptions {
     aspect?: number;
     /** Not in the original: roads drawn as strips (render/roads.ts). */
     wideRoads?: boolean;
+    /** Not in the original: no river lines over the river polygons (render/rivers.ts). */
+    rivers?: boolean;
     /** Quick mission: generate one without the START menus. Without it, COMM already holds what START left. */
     mission?: MissionOptions;
 }
@@ -148,6 +150,7 @@ export class Session {
         const terrain = new TerrainGrid(parse3DG(this.files.get(t.region + ".3DG")), parse3DT(this.files.get(t.region + ".3DT")), t.index);
         this.world = new WorldRenderer(this.lib, terrain, this.resolution);
         this.world.wideRoads = this.options.wideRoads ?? false;
+        this.world.cleanRivers = this.options.rivers ?? false;
         this.world.tileShape = (lod, cell, sub, tx, ty) => {
             // the live tile entry: addTileEntry sets bit 7 of its shape byte when the object is destroyed
             const entry = D.matrix3dt_2[lod * 32 + cell] + sub * 7;
