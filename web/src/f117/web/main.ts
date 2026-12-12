@@ -22,6 +22,7 @@ import { LAYER_PAGE } from '../../c/gfx';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $('status');
+const menu = $('menu');
 const fly = $<HTMLButtonElement>('fly');
 const play = $<HTMLButtonElement>('play');
 const canvas = $<HTMLCanvasElement>('screen');
@@ -45,10 +46,10 @@ pref('roads', 'wide', v => { roadOptions.wide = v === 'wide'; });
 
 // the 3D view: the original's software renderer, or three.js at k times the resolution
 const glCanvas = $<HTMLCanvasElement>('gl');
-let glScale = 1;
+let glScale = 0; // 0: the original software renderer
 let glView: GlView | null = null;
-pref('render3d', '1', v => {
-    glScale = Number(v) || 1;
+pref('res3d', 'sw', v => {
+    glScale = Number(v) || 0;
     if (glView && glView.scale !== glScale) {
         glView.dispose();
         glView = null;
@@ -110,6 +111,8 @@ function useFiles(f: GameFiles) {
     files = f;
     fly.disabled = play.disabled = false;
     status.textContent = 'Game files found.';
+    $('pick-label').hidden = true;
+    $('setup-section').hidden = false;
 }
 $<HTMLInputElement>('pick').addEventListener('change', async e => {
     const list = (e.target as HTMLInputElement).files;
@@ -186,7 +189,10 @@ function end(msg: string, err?: unknown) {
     // exit code 0 (Alt-Q, quit) leaves the game
     if (playing && flown && D.exitCode !== 0) void endScreens();
     else if (playing) void startScreens(true);
-    else fly.disabled = play.disabled = false;
+    else {
+        fly.disabled = play.disabled = false;
+        menu.hidden = false;
+    }
 }
 
 // START's screens: its timer frame is the display's; the mouse in 320x200 pixels
@@ -243,7 +249,7 @@ function fly_(code: number) {
         loadVgame(files!);
         vgStart();
         flying = true;
-        useGl(glScale > 1);
+        useGl(glScale > 0);
         status.textContent = `Flying (START exit ${code.toString(16)}).`;
     } catch (err) {
         playing = false;
@@ -256,6 +262,7 @@ function fly_(code: number) {
 
 play.addEventListener('click', async () => {
     if (!files) return;
+    menu.hidden = true;
     fly.disabled = play.disabled = true;
     play.blur();
     await audio.start(files, soundSel.value as F117SoundDevice);
@@ -266,6 +273,7 @@ play.addEventListener('click', async () => {
 
 fly.addEventListener('click', async () => {
     if (!files) return;
+    menu.hidden = true;
     fly.disabled = play.disabled = true;
     fly.blur();
     // the sound driver, started from the click (browsers want a user gesture for audio)
