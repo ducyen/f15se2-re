@@ -21,7 +21,7 @@ import { mem as vgMem } from './vgdata.generated';
 import { insertDrawEntry } from './vgdraw';
 import { sub_1088_0120 } from './vgext';
 import { glLine, glPolygon, glScenes, glScreenPolygon } from './glscene';
-import { ROAD_PIECE, ROAD_WIDTH, isRoadSegs, roadPolygons } from '../render/roads';
+import { ROAD_PIECE, ROAD_WIDTH_F117, isRoadSegs, roadPolygons } from '../render/roads';
 
 // ---------------------------------------------------------------- wide roads (not in the original, render/roads.ts)
 /** Draw the road networks as strips under their lines. */
@@ -629,7 +629,7 @@ function drawRoadStrips(ctx: DrawCtx, si: number, model: number[][], g: Group): 
     }
     if (color < 0 || !isRoadSegs(segs, v => v[1] === 0, v => Math.max(Math.abs(v[0]), Math.abs(v[2])))) return;
     shapeStats.roads++;
-    const h = ROAD_WIDTH / 2 / ROAD_SCALE[roadLod];
+    const h = ROAD_WIDTH_F117 / 2 / ROAD_SCALE[roadLod];
     const polys = roadPolygons(segs.map(s => ({ ax: s.a[0], ay: s.a[2], bx: s.b[0], by: s.b[2] })), h, ROAD_PIECE / ROAD_SCALE[roadLod]);
     const mode = fillMode(setColorWord(colorOf(ctx, color)));
     if (mode === false) return;

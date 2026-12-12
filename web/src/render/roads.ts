@@ -12,8 +12,14 @@
 import type { TileFile } from '../data/formats';
 import type { Edge, MeshBody, Prim, Vertex } from '../model/shape';
 
-/** Road width in world units (about 8 m at 1 unit per foot). */
+/** Road width in world units: about 8 m (F-15: 1 unit per foot, its aircraft are life-size). */
 export const ROAD_WIDTH = 26;
+/**
+ * F-117A: 8 m at the scale of its objects. Its aircraft models (STFLT.3DX) are about 3.8
+ * units per foot (F-117A 160 x 258 for 43 x 66 ft) and drawn at half size, so about 1.9
+ * world units per foot: 26 ft is about 50.
+ */
+export const ROAD_WIDTH_F117 = 50;
 export const ROAD_EDGE = 2048;
 /**
  * Strip pieces at most this long (world units). Both renderers put polygon corners on
