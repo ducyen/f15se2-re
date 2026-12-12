@@ -70,6 +70,12 @@ export interface Scene3D {
     main: boolean;
     /** g_extraScaleShift while the scene was set up (target view: 2, a 4x zoom). */
     scaleShift: number;
+    /**
+     * colorLut[0..15] while the scene was set up. The original rasterizes each view with
+     * the palette loaded for it (night: 1 for the world, 2 for the target view and HUD);
+     * we draw after the frame, when the HUD's palette is loaded.
+     */
+    colorLut: number[];
 }
 
 class Host {

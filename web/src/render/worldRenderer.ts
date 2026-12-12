@@ -165,8 +165,21 @@ export class WorldRenderer {
         this.lodThresholds[6] = 0x2000;
         this.lodThresholds[7] = 0x4000;
         this.maxDistance = d * 0xd05 + 0xd05;
+        this.rgbPalette = palette;
         for (let i = 0; i < 16; i++) this.colorLut[i] = colorRemap[i];
         this.palette.set(palette, this.colorLut);
+    }
+
+    private rgbPalette: Uint8Array | null = null;
+
+    /** colorLut[0..15], the 16 shape colours to palette indices (loadColorPalette). */
+    setColorRemap(colorRemap: ArrayLike<number>) {
+        let same = true;
+        for (let i = 0; i < 16; i++) {
+            if (this.colorLut[i] !== colorRemap[i]) same = false;
+            this.colorLut[i] = colorRemap[i];
+        }
+        if (!same && this.rgbPalette) this.palette.set(this.rgbPalette, this.colorLut);
     }
 
     /**

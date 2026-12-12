@@ -95,7 +95,8 @@ export function beginScene(viewParams: CPtr, angleX: number, angleY: number, ang
         skyColor: peek_i16(viewParams, 2 * 2) & 0xff,
         objects: [],
         main: renderScene,
-        scaleShift: D.g_extraScaleShift
+        scaleShift: D.g_extraScaleShift,
+        colorLut: Array.from(D.colorLut.subarray(0, 16))
     };
 }
 
