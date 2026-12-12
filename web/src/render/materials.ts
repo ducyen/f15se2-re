@@ -50,8 +50,6 @@ uniform float uNear;
 uniform vec2 uDepthRange; // relief: near/far of the depth buffer (0 = no depth)
 
 flat out vec3 vColor;
-flat out vec3 vColor2;  // relief: second colour, dithered in by vMix
-flat out float vMix;
 
 vec4 clipNear(vec4 v, vec4 o) {
     if (v.z > -uNear && o.z <= -uNear) {
@@ -71,8 +69,6 @@ void main() {
     uint mlo = uint(uMaskLo);
     uint mhi = uint(uMaskHi);
 
-    vMix = 0.0;
-    vColor2 = vec3(0.0);
     bool visible = true;
     if (kind == 0 && aInfo.w >= 0.0) {
         int bit = int(aInfo.w + 0.5);
@@ -97,11 +93,6 @@ void main() {
         pal = (paletteIndex(colorByte) + int(uShade)) & 255;
     }
     vColor = texelFetch(uPalette, ivec2(pal, 0), 0).rgb;
-    if (kind == 0 && uDepthRange.y > 0.0) {
-        int pal2 = (paletteIndex(int(aMask.x + 0.5)) + int(uShade)) & 255;
-        vColor2 = texelFetch(uPalette, ivec2(pal2, 0), 0).rgb;
-        vMix = aMask.y;
-    }
 
     vec2 px = 2.0 / uResolution; // one pixel in NDC
     if (kind == 1) {
@@ -153,20 +144,10 @@ void main() {
 
 const SHAPE_FRAGMENT = /* glsl */ `
 precision highp float;
-uniform vec2 uResolution;
 flat in vec3 vColor;
-flat in vec3 vColor2;
-flat in float vMix;
 out vec4 fragColor;
-const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 void main() {
-    vec3 c = vColor;
-    if (vMix > 0.0) {
-        // ordered dither on the 320x200 pixel grid
-        ivec2 p = ivec2(floor(gl_FragCoord.xy * vec2(320.0, 200.0) / uResolution)) & 3;
-        if (vMix * 16.0 > BAYER[p.y * 4 + p.x] + 0.5) c = vColor2;
-    }
-    fragColor = vec4(c, 1.0);
+    fragColor = vec4(vColor, 1.0);
 }
 `;
 

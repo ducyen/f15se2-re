@@ -5,9 +5,11 @@
  * crash with "the eye is inside the nearest LOD 4 solid". Here every such solid whose faces
  * all look up (no walls: buildings stay solids) becomes part of a height field: the base
  * height at (x, y) is the top of the highest solid there, and fractal noise, scaled by that
- * height, makes it rough. The field is sampled on a CELL grid; inside a cell the surface is
- * two triangles split along the (1,0)-(0,1) diagonal. The renderer draws those triangles and
- * the crash tests ask height(), so what is seen is what is hit.
+ * height, makes it rough. Each solid is sampled on its own coarse grid over its box: 8 x 8
+ * cells for the big mountains (LOD 4), 4 x 4 for the middle ones (LOD 3), 2 x 2 for hills
+ * (LOD 2); inside a cell the surface is two triangles split along the (1,0)-(0,1) diagonal.
+ * The renderer draws those triangles and the crash tests ask height(), the highest solid
+ * surface at a point, so what is seen is what is hit.
  *
  * Units: world units (about 1 ft), x east, y as the renderer's view.y, z up; heights below
  * 8192 are the same as the game's compressed altitude.
@@ -15,8 +17,8 @@
 import type { MeshBody, Shape, ShapeBody, ShapeNode, Vertex } from '../model/shape';
 import { LOD_GRID_DIM, LOD_SCALE, type TerrainGrid } from './terrain';
 
-/** Grid step of the height field (world units). */
-export const RELIEF_CELL = 256;
+/** Cells per side of a solid's grid, by its LOD grid (big, middle, small). */
+const CELLS = [0, 0, 2, 4, 8];
 /** Noise amplitude as a fraction of the base height. */
 const ROUGHNESS = 0.22;
 /** Domain warp of a solid (fraction of its smaller side): the foot wanders around the old base. */
@@ -67,6 +69,9 @@ export interface ReliefSolid {
     /** Warp amplitude and wavelength (world units); the box above includes the warp. */
     warp: number;
     warpWl: number;
+    /** Cells per side, and the (n + 1)^2 surface heights over the box, row by row. */
+    n: number;
+    H: Float32Array;
 }
 
 const leaves = (n: ShapeNode): ShapeBody[] => (n.kind === 'lod' ? [...leaves(n.near), ...leaves(n.far)] : [n]);
@@ -172,10 +177,10 @@ function warpNoise(x: number, y: number, seed: number): number {
     return (valueNoise(x, y, seed) + 0.5 * valueNoise(x * 2.3, y * 2.3, seed + 7)) / 1.5;
 }
 
-/** Fractal noise in about -1..1: ridged at large scales, plain at small ones. */
-function fbm(x: number, y: number): number {
-    let sum = 0, amp = 1, norm = 0, wl = 8192;
-    for (let o = 0; wl >= RELIEF_CELL * 2; o++, wl /= 2, amp *= 0.5) {
+/** Fractal noise in about -1..1 over wavelengths from wl0 down to wl1: ridged at the larger. */
+function fbm(x: number, y: number, wl0: number, wl1: number): number {
+    let sum = 0, amp = 1, norm = 0, wl = wl0;
+    for (let o = 0; o === 0 || wl >= wl1; o++, wl /= 2, amp *= 0.5) {
         let n = valueNoise(x / wl, y / wl, o + 1);
         if (o < 3) n = 1 - 2 * Math.abs(n); // ridges and valleys
         sum += n * amp;
@@ -188,7 +193,6 @@ function fbm(x: number, y: number): number {
 export class Relief {
     readonly solids: ReliefSolid[] = [];
     private readonly buckets = new Map<number, ReliefSolid[]>();
-    private readonly samples = new Map<number, number>();
     /** Solids by grid and place in that grid's units (lod|x|y). */
     private readonly byPlace = new Map<string, ReliefSolid>();
 
@@ -250,7 +254,7 @@ export class Relief {
         const pts: [number, number][] = [];
         for (const f of faces) for (let i = 0; i < f.xs.length; i++) pts.push([f.xs[i], f.ys[i]]);
         const hull = convexHull(pts);
-        const s: ReliefSolid = { id: this.solids.length, lod, x: ox, y: oy, x0, x1, y0, y1, top, faces, hx: hull.map(p => p[0]), hy: hull.map(p => p[1]), convex: true, ...shadeAxis(faces), warp: 0, warpWl: 1 };
+        const s: ReliefSolid = { id: this.solids.length, lod, x: ox, y: oy, x0, x1, y0, y1, top, faces, hx: hull.map(p => p[0]), hy: hull.map(p => p[1]), convex: true, ...shadeAxis(faces), warp: 0, warpWl: 1, n: CELLS[lod], H: new Float32Array(0) };
         s.warp = WARP * Math.min(x1 - x0, y1 - y0);
         s.warpWl = Math.max(512, Math.min(x1 - x0, y1 - y0) / 3);
         s.x0 -= s.warp;
@@ -258,6 +262,15 @@ export class Relief {
         s.y0 -= s.warp;
         s.y1 += s.warp;
         s.convex = faces.every(f => faces.every(g => g.xs.every((x, i) => g.ys[i] * f.b + x * f.a + f.c >= zAt(g, i) - 1)));
+        // the surface: the warped solid, roughened from half its size down to two cells
+        const n = s.n, w = s.x1 - s.x0, h = s.y1 - s.y0;
+        s.H = new Float32Array((n + 1) * (n + 1));
+        for (let j = 0; j <= n; j++)
+            for (let i = 0; i <= n; i++) {
+                const x = s.x0 + (w * i) / n, y = s.y0 + (h * j) / n;
+                const b = this.solidTop(s, x, y)?.z ?? 0;
+                s.H[j * (n + 1) + i] = b > 0 ? Math.max(0, b * (1 + ROUGHNESS * fbm(x, y, Math.max(w, h) / 2, (2 * Math.min(w, h)) / n))) : 0;
+            }
         this.solids.push(s);
         for (let by = Math.floor(s.y0 / BUCKET); by <= Math.floor(s.y1 / BUCKET); by++)
             for (let bx = Math.floor(s.x0 / BUCKET); bx <= Math.floor(s.x1 / BUCKET); bx++) {
@@ -319,47 +332,28 @@ export class Relief {
         return best;
     }
 
-    /** The original shapes' height at (x, y) and the solid that makes it. */
-    base(x: number, y: number): { z: number; solid: ReliefSolid | null; face: ReliefFace | null } {
-        let z = 0, solid: ReliefSolid | null = null, face: ReliefFace | null = null;
-        for (const s of this.near(x, y)) {
-            const t = this.solidTop(s, x, y);
-            if (t && t.z > z) {
-                z = t.z;
-                solid = s;
-                face = t.face;
-            }
-        }
-        return { z, solid, face };
-    }
-
-    /** The rough height at grid point (i, j). */
-    gridHeight(i: number, j: number): number {
-        const key = i * 65536 + j;
-        let h = this.samples.get(key);
-        if (h === undefined) {
-            const x = i * RELIEF_CELL, y = j * RELIEF_CELL;
-            const b = this.base(x, y).z;
-            h = b > 0 ? Math.max(0, b * (1 + ROUGHNESS * fbm(x, y))) : 0;
-            if (this.samples.size > 400000) this.samples.clear();
-            this.samples.set(key, h);
-        }
-        return h;
-    }
-
-    /** Height of the field at (x, y): the triangle of its cell, as drawn. */
-    height(x: number, y: number): number {
-        const gx = x / RELIEF_CELL, gy = y / RELIEF_CELL;
-        const i = Math.floor(gx), j = Math.floor(gy);
+    /** The surface of one solid at (x, y): its grid's triangle there (0 outside its box). */
+    surface(s: ReliefSolid, x: number, y: number): number {
+        if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) return 0;
+        const n = s.n;
+        const gx = ((x - s.x0) / (s.x1 - s.x0)) * n, gy = ((y - s.y0) / (s.y1 - s.y0)) * n;
+        const i = Math.min(n - 1, Math.floor(gx)), j = Math.min(n - 1, Math.floor(gy));
         const fx = gx - i, fy = gy - j;
-        if (this.near(x, y).length === 0) return 0;
-        const h10 = this.gridHeight(i + 1, j), h01 = this.gridHeight(i, j + 1);
+        const H = s.H, r = n + 1;
+        const h10 = H[j * r + i + 1], h01 = H[(j + 1) * r + i];
         if (fx + fy <= 1) {
-            const h00 = this.gridHeight(i, j);
+            const h00 = H[j * r + i];
             return h00 + (h10 - h00) * fx + (h01 - h00) * fy;
         }
-        const h11 = this.gridHeight(i + 1, j + 1);
+        const h11 = H[(j + 1) * r + i + 1];
         return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
+    }
+
+    /** Height of the relief at (x, y): the highest solid surface there, as drawn. */
+    height(x: number, y: number): number {
+        let z = 0;
+        for (const s of this.near(x, y)) z = Math.max(z, this.surface(s, x, y));
+        return z;
     }
 }
 
