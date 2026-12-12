@@ -13,6 +13,7 @@ import { buildPalette } from '../render/palette';
 import type { ShapeLibrary } from '../render/shapeLibrary';
 import { WorldRenderer, type RelativeObject, type RenderSettings, type ViewState } from '../render/worldRenderer';
 import { TerrainGrid } from '../world/terrain';
+import { Relief } from '../world/relief';
 import { bootMission, finishEgame, startEgame, TICK_HZ, type MissionOptions } from './boot';
 import { lookupTileEntry } from './eg3dmap';
 import { at, D, TileSceneObject } from './egdata.generated';
@@ -31,6 +32,8 @@ export interface SessionOptions {
     aspect?: number;
     /** Not in the original: roads drawn as strips (render/roads.ts). */
     wideRoads?: boolean;
+    /** Not in the original: mountains and hills as a rough height field, also for crashes (world/relief.ts). */
+    relief?: boolean;
     /** Not in the original: no river lines over the river polygons (render/rivers.ts). */
     rivers?: boolean;
     /** Quick mission: generate one without the START menus. Without it, COMM already holds what START left. */
@@ -151,6 +154,8 @@ export class Session {
         this.world = new WorldRenderer(this.lib, terrain, this.resolution);
         this.world.wideRoads = this.options.wideRoads ?? false;
         this.world.cleanRivers = this.options.rivers ?? false;
+        host.relief = this.options.relief ? new Relief(terrain, i => this.lib.shape(i)) : null;
+        this.world.relief = host.relief;
         this.world.tileShape = (lod, cell, sub, tx, ty) => {
             // the live tile entry: addTileEntry sets bit 7 of its shape byte when the object is destroyed
             const entry = D.matrix3dt_2[lod * 32 + cell] + sub * 7;
@@ -174,7 +179,7 @@ export class Session {
         this.resolution.set(W * k, H * k);
         this.mainTarget?.dispose();
         this.insetTarget?.dispose();
-        const opts = { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: false } as const;
+        const opts = { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: true } as const;
         this.mainTarget = new THREE.WebGLRenderTarget(W * k, H * k, opts);
         this.insetTarget = new THREE.WebGLRenderTarget(W * k, H * k, opts);
         this.mainTarget.texture.colorSpace = THREE.NoColorSpace;

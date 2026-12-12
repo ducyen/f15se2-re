@@ -838,6 +838,10 @@ export function renderFrame(): void {
     // the original counts this while rasterizing; our renderer draws after the frame
     D.g_posVisibleFlag = (D.g_posVisibleFlag & ~0xff) | ((D.g_posVisibleFlag + host.insideSolid) & 0xff);
     host.insideSolid = 0;
+    // not in the original: the aircraft (not the eye) below the relief height field
+    if (host.relief && D.g_viewZ < host.relief.height(D.g_ViewX, D.g_ViewY)) {
+        D.g_posVisibleFlag = (D.g_posVisibleFlag & ~0xff) | ((D.g_posVisibleFlag + 1) & 0xff);
+    }
     D.g_extraScaleShift = 0;
     D.g_savedPosVisible = D.g_posVisibleFlag;
     if (D.g_viewMode === 0x41) {

@@ -11,6 +11,7 @@ import { orderRuns, selectLod, type ShapeBody, type ShapeNode } from '../model/s
 import { D } from './egdata.generated';
 import { host, type Scene3D } from './host';
 import { worldShapes } from './world3d';
+import { isReliefShape } from '../world/relief';
 
 // ---------------------------------------------------------------- fixed-point helpers (eg3drast.c)
 const imul16 = (a: number, b: number) => i16(a) * i16(b);
@@ -172,6 +173,7 @@ export function clipAndRasterizeEdge(): number {
 export function drawMapTileObject(offset: number, screenX: number, screenY: number) {
     const shape = worldShapes()?.shapeAt(offset);
     if (!shape) return;
+    if (host.relief && isReliefShape(shape)) return; // the height field decides (testWorldPosVisible)
     D.g_objDistance = 0;
     const body = selectBody(shape.root, 0);
     if (D.g_curLod >= 3 && ((body.sortFlag ? 0x40 : 0) !== D.g_modelEvenOddBit)) return;
@@ -228,6 +230,7 @@ export function drawMapTileObject(offset: number, screenX: number, screenY: numb
 export function testInsideSolid(offset: number, relX: number, relY: number, relZ: number) {
     const shape = worldShapes()?.shapeAt(offset);
     if (!shape) return;
+    if (host.relief && isReliefShape(shape)) return; // the height field decides (testWorldPosVisible)
     D.g_objDistance = 0;
     const body = selectBody(shape.root, 0);
     if (!body.sortFlag || body.kind !== 'mesh') return;

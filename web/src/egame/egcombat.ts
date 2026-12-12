@@ -11,6 +11,7 @@ import { drawNumber, fillRectBoth, hudMessage, missileTargetCompat, plotMapObjec
 import { computeLoftAngle, findWaypointEntry, getTargetSymbol, isTargetOverWater } from './egtgt2';
 import { computeThreatRangeBearing, updateThreatAlert } from './egthreat';
 import { abs, itoa, strcat, strcpy } from './egext';
+import { host } from './host';
 void D; void ADDR; void mem; void comm; void at;
 
 export function fireAirThreat(objIdx: number = 0): void {
@@ -681,4 +682,8 @@ export function testWorldPosVisible(worldX: number = 0, worldY: number = 0, worl
     worldZ = i16(worldZ);
     D.g_posVisibleFlag = (D.g_posVisibleFlag & ~0xff) | ((0) & 0xff);
     drawNearestTileObject((worldX) << 5, (-((worldY) - 0x8000)) << 5, worldZ);
+    // not in the original: below the relief height field
+    if (host.relief && worldZ < host.relief.height(((worldX) << 5) >>> 0, ((-((worldY) - 0x8000)) << 5) >>> 0)) {
+        D.g_posVisibleFlag = (D.g_posVisibleFlag & ~0xff) | 1;
+    }
 }

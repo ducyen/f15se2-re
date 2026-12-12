@@ -5,6 +5,7 @@
 import { gfx, LAYER_PAGE } from '../c/gfx';
 import type { GameFiles } from '../data/gameFiles';
 import { decodePic } from '../data/pic';
+import type { Relief } from '../world/relief';
 
 /** The sound driver behind EGAME's audio_* slots. */
 export interface AudioSink {
@@ -91,6 +92,11 @@ class Host {
      * (mountains, buildings): render3DView adds it to g_posVisibleFlag, the crash test.
      */
     insideSolid = 0;
+    /**
+     * Not in the original: the mountains as a height field (world/relief.ts). When set, the
+     * crash tests ask its height instead of the eye-inside-a-solid test for mountains.
+     */
+    relief: Relief | null = null;
     /** gfx_setDac: which of the driver's 16-colour DAC sets is loaded (EGAME picks 1: colour 5 black). */
     dacPalette = 0;
     /** World units per model unit for the next projectSceneObject (drawWorldObject). */

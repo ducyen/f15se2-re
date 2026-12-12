@@ -12,6 +12,8 @@ import { COLOR_LUT_INIT, DIR_GRID_OFFSETS } from '../data/tables.generated';
 import { orderRuns, primVisible, selectLod, visiblePlaneMask, type MeshBody, type Shape, type ShapeBody, type ShapeNode } from '../model/shape';
 import { LOD_SCALE, NEIGHBOR_X, NEIGHBOR_Y, TerrainGrid, scaleCoordToLod } from '../world/terrain';
 import { createShapeMaterial, createSkyMaterial, PaletteTexture } from './materials';
+import { boxDistance, buildReliefLeaf, reliefLeaves } from './reliefMesh';
+import type { Relief, ReliefSolid } from '../world/relief';
 import { clipRiverBody, isRiverLineBody, isRiverPolygonBody, RIVER_COLOR_F15 } from './rivers';
 import { coarseGridShapes, isRoadBody, ROAD_PIECE, ROAD_WIDTH, widenRoadBody } from './roads';
 import type { BodyGeometry } from './shapeGeometry';
@@ -92,6 +94,11 @@ interface DrawCmd {
     maskHi: number;
     shade: number;
     depth: number; // world units, for sorting
+    /** Relief: the leaves drawn in this command's place, with depth testing among themselves. */
+    subs?: DrawCmd[];
+    /** Relief leaf: depth range of its solid; the first leaf of a solid clears the depth buffer. */
+    depthRange?: [number, number];
+    clearDepth?: boolean;
 }
 
 export class WorldRenderer {
@@ -100,6 +107,14 @@ export class WorldRenderer {
     readonly palette = new PaletteTexture();
     readonly colorLut = new Uint8Array(256);
     private readonly material: THREE.ShaderMaterial;
+    private readonly reliefMaterial: THREE.ShaderMaterial;
+    /**
+     * Not in the original: mountains and hills drawn as a rough height field (world/relief.ts);
+     * null draws the original solids.
+     */
+    relief: Relief | null = null;
+    private readonly reliefGeo = new Map<string, { geo: BodyGeometry | null; used: boolean }>();
+    private reliefView: ViewState | null = null;
     private readonly skyMaterial: THREE.ShaderMaterial;
     private readonly sky: THREE.Mesh;
     private readonly pool: THREE.Mesh[] = [];
@@ -150,6 +165,7 @@ export class WorldRenderer {
     ) {
         this.colorLut.set(COLOR_LUT_INIT);
         this.material = createShapeMaterial(this.palette, resolution, near);
+        this.reliefMaterial = createShapeMaterial(this.palette, resolution, near, true);
         this.skyMaterial = createSkyMaterial(this.palette, resolution);
         this.sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.skyMaterial);
         this.sky.frustumCulled = false;
@@ -218,14 +234,23 @@ export class WorldRenderer {
         su.uGroundIndex.value = this.world.byteAt(47);
 
         this.sky.visible = opts.sky !== false;
-        if (opts.terrain !== false) this.projectObjects(view, settings);
+        this.reliefView = view;
+        if (opts.terrain !== false) {
+            for (const r of this.reliefGeo.values()) r.used = false;
+            this.projectObjects(view, settings);
+            for (const [k, r] of this.reliefGeo) {
+                if (r.used) continue;
+                r.geo?.geometry.dispose();
+                this.reliefGeo.delete(k);
+            }
+        }
         for (const d of dynamic) this.addDynamic(view, d, settings);
         for (const r of opts.relative ?? []) this.addRelative(r, settings);
 
         // the sorted list keeps at most `sortLimit` objects, dropping the farthest
         this.sorted.sort((a, b) => b.depth - a.depth);
         if (this.sorted.length > settings.sortLimit) this.sorted.splice(0, this.sorted.length - settings.sortLimit);
-        const all = this.cmds.concat(this.sorted);
+        const all = this.cmds.concat(this.sorted).flatMap(c => c.subs ?? [c]);
 
         for (const m of this.pool) m.visible = false;
         for (let i = 0; i < all.length; i++) {
@@ -240,6 +265,7 @@ export class WorldRenderer {
             else mesh.quaternion.identity();
             mesh.updateMatrix();
             mesh.renderOrder = i;
+            mesh.material = c.depthRange ? this.reliefMaterial : this.material;
             mesh.visible = true;
             mesh.userData.cmd = c;
         }
@@ -261,14 +287,20 @@ export class WorldRenderer {
             m = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
             m.frustumCulled = false;
             m.matrixAutoUpdate = false;
-            m.onBeforeRender = () => {
+            m.onBeforeRender = renderer => {
                 const c = m.userData.cmd as DrawCmd;
-                const u = this.material.uniforms;
+                const mat = c.depthRange ? this.reliefMaterial : this.material;
+                const u = mat.uniforms;
                 u.uMaskLo.value = c.maskLo;
                 u.uMaskHi.value = c.maskHi;
                 u.uShade.value = c.shade;
                 u.uLodScale.value = c.scale;
-                this.material.uniformsNeedUpdate = true;
+                if (c.depthRange) u.uDepthRange.value.set(c.depthRange[0], c.depthRange[1]);
+                mat.uniformsNeedUpdate = true;
+                if (c.clearDepth) {
+                    renderer.state.buffers.depth.setMask(true);
+                    renderer.clearDepth();
+                }
             };
             this.pool[i] = m;
             this.scene.add(m);
@@ -432,6 +464,13 @@ export class WorldRenderer {
      * standing at z = 0 without the sort flag are drawn immediately (ground layer).
      */
     private addTileObject(shapeRef: number | Shape, rx: number, ry: number, rz: number, onGround: boolean, scale: number, settings: RenderSettings, lod: number) {
+        if (this.relief && typeof shapeRef === 'number' && lod >= 2) {
+            const solid = this.relief.solidAt(lod, this.layerEye[0] + rx, this.layerEye[1] + ry);
+            if (solid) {
+                this.addRelief(solid);
+                return;
+            }
+        }
         const shape = typeof shapeRef === 'number' ? this.world.shape(shapeRef) : shapeRef;
         if (!shape) return;
         const c = this.cull(rx, ry, rz, shape.renderMode, settings.hudVisible);
@@ -455,6 +494,52 @@ export class WorldRenderer {
         if (!cmd) return;
         if (!body.sortFlag && onGround) this.cmds.push(cmd);
         else this.sorted.push(cmd);
+    }
+
+    /**
+     * Not in the original: a relief solid as the leaves of its height field, sorted with the
+     * other objects by its origin like the solid it replaces.
+     */
+    private addRelief(s: ReliefSolid) {
+        const v = this.reliefView;
+        if (!v || !this.relief) return;
+        const ex = v.x, ey = v.y, ez = v.z;
+        const subs: DrawCmd[] = [];
+        let near = Infinity, far = 0;
+        for (const leaf of reliefLeaves(s, ex, ey, ez)) {
+            const key = `${s.id}|${leaf.x}|${leaf.y}|${leaf.size}`;
+            let r = this.reliefGeo.get(key);
+            if (!r) this.reliefGeo.set(key, (r = { geo: buildReliefLeaf(this.relief, s, leaf), used: true }));
+            r.used = true;
+            if (!r.geo) continue;
+            const rx = leaf.x - ex, ry = leaf.y - ey, rz = -ez;
+            // whole leaf behind the eye?
+            const hs = leaf.size / 2, rad = Math.hypot(hs, hs, s.top);
+            const cx = rx + hs, cy = ry + hs, cz = rz + s.top / 2;
+            const depth = cx * this.fwd.x + cz * this.fwd.y - cy * this.fwd.z;
+            if (depth < -rad) continue;
+            near = Math.min(near, boxDistance(leaf.x, leaf.y, leaf.size, 0, s.top * 1.3, ex, ey, ez));
+            far = Math.max(far, Math.hypot(Math.max(Math.abs(rx), Math.abs(rx + leaf.size)), Math.max(Math.abs(ry), Math.abs(ry + leaf.size)), Math.max(Math.abs(rz), Math.abs(rz + s.top * 1.3))));
+            const band = Math.min(7, Math.max(0, Math.floor(depth / LOD_SCALE[s.lod] / 256) >> 1));
+            subs.push({
+                geo: r.geo,
+                index: r.geo.fullIndex,
+                pos: new THREE.Vector3(rx, rz, -ry),
+                scale: 1,
+                quat: null,
+                maskLo: 0xffff,
+                maskHi: 0xffff,
+                shade: 0x80 + band * 16,
+                depth
+            });
+        }
+        if (subs.length === 0) return;
+        const range: [number, number] = [Math.max(0.5, near * 0.8), far * 1.2 + 10];
+        for (const c of subs) c.depthRange = range;
+        subs[0].clearDepth = true;
+        const ox = s.x - ex, oy = s.y - ey;
+        const depth = ox * this.fwd.x - ez * this.fwd.y - oy * this.fwd.z;
+        this.sorted.push({ ...subs[0], depth, subs });
     }
 
     /** The widened body of a road network shape (cached per LOD grid, whose unit sets the width), else `body`. */
