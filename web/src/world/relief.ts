@@ -16,7 +16,7 @@ import type { MeshBody, Shape, ShapeBody, ShapeNode, Vertex } from '../model/sha
 import { LOD_GRID_DIM, LOD_SCALE, type TerrainGrid } from './terrain';
 
 /** Grid step of the height field (world units). */
-export const RELIEF_CELL = 64;
+export const RELIEF_CELL = 256;
 /** Noise amplitude as a fraction of the base height. */
 const ROUGHNESS = 0.22;
 /** Domain warp of a solid (fraction of its smaller side): the foot wanders around the old base. */
@@ -57,7 +57,7 @@ export interface ReliefSolid {
     convex: boolean;
     /**
      * The two colours split by the faces' direction (the original's fixed light): a normal
-     * whose horizontal part along axis is sB gets colB, sA colA, between them a dither.
+     * whose horizontal part along axis is sB gets colB, sA colA, the nearer one between them.
      */
     colA: number;
     colB: number;

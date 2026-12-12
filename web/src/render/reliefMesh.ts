@@ -2,8 +2,8 @@
  * Geometry of the relief height field (world/relief.ts), not in the original.
  *
  * A solid is drawn as the leaves of a quadtree over the world grid: a leaf of size S has
- * 32 x 32 cells of S / 32 (2048 -> 64, the field's own step), and a node splits while the
- * eye is nearer than 2 S. Each cell is two triangles split like Relief.height(). A triangle
+ * 8 x 8 cells of S / 8 (2048 -> 256, the field's own step), and a node splits while the
+ * eye is nearer than S. Low-poly on purpose. Each cell is two triangles split like Relief.height(). A triangle
  * belongs to the solid with the highest base at its centre, so overlapping solids do not
  * draw the same ground twice, and takes the colour of that solid's face whose normal is
  * nearest its own: the original faces' fixed light, broken up by the roughness. Leaf edges
@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { RELIEF_CELL, type Relief, type ReliefSolid } from '../world/relief';
 import { KIND_TRI, type BodyGeometry } from './shapeGeometry';
 
-export const LEAF_CELLS = 32;
+export const LEAF_CELLS = 8;
 export const MIN_LEAF = LEAF_CELLS * RELIEF_CELL;
 
 export interface ReliefLeaf {
@@ -31,7 +31,7 @@ export function reliefLeaves(s: ReliefSolid, ex: number, ey: number, ez: number)
     const visit = (x: number, y: number, sz: number) => {
         if (x > s.x1 || x + sz < s.x0 || y > s.y1 || y + sz < s.y0) return;
         const d = boxDistance(x, y, sz, 0, s.top * 1.3, ex, ey, ez);
-        if (sz > MIN_LEAF && d < sz * 2) {
+        if (sz > MIN_LEAF && d < sz) {
             const h = sz / 2;
             visit(x, y, h);
             visit(x + h, y, h);
@@ -69,7 +69,7 @@ export function buildReliefLeaf(rel: Relief, s: ReliefSolid, leaf: ReliefLeaf): 
     const h = (i: number, j: number) => H[j * (n + 1) + i];
 
     const pos: number[] = [], info: number[] = [], mix: number[] = [];
-    /** Colour colB dithered toward colA by t (aMask carries colA and t for the relief shader). */
+    /** Colour colB, or colA when t is 1 (aMask carries colA and t for the relief shader). */
     const tri = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, t: number) => {
         // model (x east, y north, z up) -> three.js (x, z, -y)
         pos.push(ax, az, -ay, bx, bz, -by, cx, cz, -cy);
@@ -86,7 +86,8 @@ export function buildReliefLeaf(rel: Relief, s: ReliefSolid, leaf: ReliefLeaf): 
         if (s.colA === s.colB) return 1;
         const len = Math.hypot(nx, ny, nz) || 1;
         const proj = (nx * s.axis[0] + ny * s.axis[1]) / len;
-        return Math.min(1, Math.max(0, (proj - s.sB) / (s.sA - s.sB)));
+        // solid colours: the side the slope leans to (no dither)
+        return (proj - s.sB) / (s.sA - s.sB) >= 0.5 ? 1 : 0;
     };
     for (let j = 0; j < n; j++)
         for (let i = 0; i < n; i++) {
