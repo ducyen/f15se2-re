@@ -5,11 +5,12 @@
  * crash with "the eye is inside the nearest LOD 4 solid". Here every such solid whose faces
  * all look up (no walls: buildings stay solids) becomes part of a height field: the base
  * height at (x, y) is the top of the highest solid there, and fractal noise, scaled by that
- * height, makes it rough. Each solid is sampled on its own coarse grid over its box: 8 x 8
- * cells for the big mountains (LOD 4), 4 x 4 for the middle ones (LOD 3), 2 x 2 for hills
- * (LOD 2); inside a cell the surface is two triangles split along the (1,0)-(0,1) diagonal.
- * The renderer draws those triangles and the crash tests ask height(), the highest solid
- * surface at a point, so what is seen is what is hit.
+ * height, makes it rough. Each solid is sampled on its own coarse ring mesh: the outline of
+ * the original footprint (its base edges, cut into spokes) shrunk toward the peak in 8 rings
+ * for the big mountains (LOD 4), 4 for the middle ones (LOD 3), 2 for hills (LOD 2), so the
+ * foot is the original base and the original ridges stay spokes; between two rings and two
+ * spokes the surface is two triangles. The renderer draws those triangles and the crash
+ * tests ask height(), the highest solid surface at a point, so what is seen is what is hit.
  *
  * Units: world units (about 1 ft), x east, y as the renderer's view.y, z up; heights below
  * 8192 are the same as the game's compressed altitude.
@@ -17,11 +18,11 @@
 import type { MeshBody, Shape, ShapeBody, ShapeNode, Vertex } from '../model/shape';
 import { LOD_GRID_DIM, LOD_SCALE, type TerrainGrid } from './terrain';
 
-/** Cells per side of a solid's grid, by its LOD grid (big, middle, small). */
-const CELLS = [0, 0, 2, 4, 8];
+/** Rings of a solid's mesh, by its LOD grid (big, middle, small); about twice as many spokes. */
+const RINGS = [0, 0, 2, 4, 8];
 /** Noise amplitude as a fraction of the base height. */
 const ROUGHNESS = 0.22;
-/** Domain warp of a solid (fraction of its smaller side): the foot wanders around the old base. */
+/** Domain warp of a solid (fraction of its smaller side): the slopes wander (the foot stays). */
 const WARP = 0.06;
 /** Bucket size of the spatial index. */
 const BUCKET = 16384;
@@ -70,12 +71,25 @@ export interface ReliefSolid {
     axis: [number, number];
     sA: number;
     sB: number;
-    /** Warp amplitude and wavelength (world units); the box above includes the warp. */
+    /** Warp amplitude and wavelength (world units). */
     warp: number;
     warpWl: number;
-    /** Cells per side, and the (n + 1)^2 surface heights over the box, row by row. */
+    /**
+     * The surface mesh: n rings of S spokes around the centre (cx, cy); vertex 0 is the
+     * centre, vertex 1 + (i - 1) S + a is ring i (n = the footprint outline) on spoke a, whose
+     * outline point is (bx[a], by[a]). World positions and heights per vertex; tri holds
+     * the triangles as vertex triples, cell by cell (sector a, ring band i).
+     */
     n: number;
+    S: number;
+    cx: number;
+    cy: number;
+    bx: Float32Array;
+    by: Float32Array;
+    mx: Float32Array;
+    my: Float32Array;
     H: Float32Array;
+    tri: Uint16Array;
 }
 
 const leaves = (n: ShapeNode): ShapeBody[] => (n.kind === 'lod' ? [...leaves(n.near), ...leaves(n.far)] : [n]);
@@ -290,23 +304,20 @@ export class Relief {
         const pts: [number, number][] = [];
         for (const f of faces) for (let i = 0; i < f.xs.length; i++) pts.push([f.xs[i], f.ys[i]]);
         const hull = convexHull(pts);
-        const s: ReliefSolid = { id: this.solids.length, lod, x: ox, y: oy, z: oz, k, x0, x1, y0, y1, top, faces, hx: hull.map(p => p[0]), hy: hull.map(p => p[1]), convex: true, ...shadeAxis(faces), manyColors: new Set(faces.map(f => f.color)).size > 2, warp: 0, warpWl: 1, n: CELLS[lod], H: new Float32Array(0) };
+        const s: ReliefSolid = { id: this.solids.length, lod, x: ox, y: oy, z: oz, k, x0, x1, y0, y1, top, faces, hx: hull.map(p => p[0]), hy: hull.map(p => p[1]), convex: true, ...shadeAxis(faces), manyColors: new Set(faces.map(f => f.color)).size > 2, warp: 0, warpWl: 1, ...EMPTY_MESH };
         s.warp = WARP * Math.min(x1 - x0, y1 - y0);
         s.warpWl = Math.max(512, Math.min(x1 - x0, y1 - y0) / 3);
-        s.x0 -= s.warp;
-        s.x1 += s.warp;
-        s.y0 -= s.warp;
-        s.y1 += s.warp;
         s.convex = faces.every(f => faces.every(g => g.xs.every((x, i) => g.ys[i] * f.b + x * f.a + f.c >= zAt(g, i) - 1)));
-        // the surface: the warped solid, roughened from half its size down to two cells
-        const n = s.n, w = s.x1 - s.x0, h = s.y1 - s.y0;
-        s.H = new Float32Array((n + 1) * (n + 1));
-        for (let j = 0; j <= n; j++)
-            for (let i = 0; i <= n; i++) {
-                const x = s.x0 + (w * i) / n, y = s.y0 + (h * j) / n;
-                const b = this.solidTop(s, x, y)?.z ?? 0;
-                s.H[j * (n + 1) + i] = b > 0 ? Math.max(0, b * (1 + ROUGHNESS * fbm(x, y, Math.max(w, h) / 2, (2 * Math.min(w, h)) / n))) : 0;
-            }
+        // the surface: the warped solid on the ring mesh, roughened from half its size down
+        // to two rings; the outline ring stays on the ground
+        ringMesh(s, faces, RINGS[lod]);
+        const n = s.n, w = x1 - x0, h = y1 - y0;
+        for (let q = 1; q < s.H.length - s.S; q++) {
+            const x = s.mx[q], y = s.my[q];
+            const b = this.solidTop(s, x, y)?.z ?? 0;
+            s.H[q] = b > 0 ? Math.max(0, b * (1 + ROUGHNESS * fbm(x, y, Math.max(w, h) / 2, (2 * Math.min(w, h)) / n))) : 0;
+        }
+        s.H[0] = Math.max(0, (this.solidTop(s, s.cx, s.cy)?.z ?? 0) * (1 + ROUGHNESS * fbm(s.cx, s.cy, Math.max(w, h) / 2, (2 * Math.min(w, h)) / n)));
         this.solids.push(s);
         for (let by = Math.floor(s.y0 / BUCKET); by <= Math.floor(s.y1 / BUCKET); by++)
             for (let bx = Math.floor(s.x0 / BUCKET); bx <= Math.floor(s.x1 / BUCKET); bx++) {
@@ -342,13 +353,13 @@ export class Relief {
      */
     solidTop(s: ReliefSolid, x: number, y: number): { z: number; face: ReliefFace } | null {
         if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) return null;
-        if (s.warp > 0) {
-            // look the point up a little off its place: the foot and the slopes wander
-            const wx = x + s.warp * warpNoise(x / s.warpWl, y / s.warpWl, 101);
-            y += s.warp * warpNoise(x / s.warpWl, y / s.warpWl, 202);
-            x = wx;
-        }
         if (!inConvex(s.hx, s.hy, x, y)) return null;
+        if (s.warp > 0) {
+            // look the point up a little off its place (if that is still inside): the slopes wander
+            const wx = x + s.warp * warpNoise(x / s.warpWl, y / s.warpWl, 101);
+            const wy = y + s.warp * warpNoise(x / s.warpWl, y / s.warpWl, 202);
+            if (inConvex(s.hx, s.hy, wx, wy)) [x, y] = [wx, wy];
+        }
         let best: { z: number; face: ReliefFace } | null = null;
         if (s.convex) {
             for (const f of s.faces) {
@@ -368,21 +379,37 @@ export class Relief {
         return best;
     }
 
-    /** The surface of one solid at (x, y): its grid's triangle there (0 outside its box). */
+    /** The surface of one solid at (x, y): its mesh's triangle there (0 outside its footprint). */
     surface(s: ReliefSolid, x: number, y: number): number {
         if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) return 0;
-        const n = s.n;
-        const gx = ((x - s.x0) / (s.x1 - s.x0)) * n, gy = ((y - s.y0) / (s.y1 - s.y0)) * n;
-        const i = Math.min(n - 1, Math.floor(gx)), j = Math.min(n - 1, Math.floor(gy));
-        const fx = gx - i, fy = gy - j;
-        const H = s.H, r = n + 1;
-        const h10 = H[j * r + i + 1], h01 = H[(j + 1) * r + i];
-        if (fx + fy <= 1) {
-            const h00 = H[j * r + i];
-            return h00 + (h10 - h00) * fx + (h01 - h00) * fy;
+        const dx = x - s.cx, dy = y - s.cy, S = s.S, n = s.n;
+        // the sector (centre, spoke a, spoke a + 1) holding the point, and how far out it is
+        for (let a = 0; a < S; a++) {
+            const b = (a + 1) % S;
+            const ax = s.bx[a] - s.cx, ay = s.by[a] - s.cy, bx = s.bx[b] - s.cx, by = s.by[b] - s.cy;
+            const det = ax * by - ay * bx;
+            if (det <= 0) continue;
+            const u = (dx * by - dy * bx) / det, v = (ax * dy - ay * dx) / det;
+            if (u < -1e-9 || v < -1e-9) continue;
+            if (u + v > 1 + 1e-9) return 0;
+            const i = Math.min(n - 1, Math.floor((u + v) * n));
+            // the cell's triangles (see ringMesh): the one holding the point, else the nearer
+            let best = 0, bw = -Infinity;
+            const t0 = (a * n + i) * 6;
+            for (let t = t0; t < t0 + 6; t += 3) {
+                const p = s.tri[t], q = s.tri[t + 1], r = s.tri[t + 2];
+                if (p === q && q === r) continue;
+                const w = bary(s.mx[p], s.my[p], s.mx[q], s.my[q], s.mx[r], s.my[r], x, y);
+                if (!w) continue;
+                const m = Math.min(w[0], w[1], w[2]);
+                if (m > bw) {
+                    bw = m;
+                    best = w[0] * s.H[p] + w[1] * s.H[q] + w[2] * s.H[r];
+                }
+            }
+            return Math.max(0, best);
         }
-        const h11 = H[(j + 1) * r + i + 1];
-        return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
+        return 0;
     }
 
     /** Height of the relief at (x, y): the highest solid surface there, as drawn. */
@@ -391,6 +418,70 @@ export class Relief {
         for (const s of this.near(x, y)) z = Math.max(z, this.surface(s, x, y));
         return z;
     }
+}
+
+const EMPTY_MESH = { n: 0, S: 0, cx: 0, cy: 0, bx: new Float32Array(0), by: new Float32Array(0), mx: new Float32Array(0), my: new Float32Array(0), H: new Float32Array(0), tri: new Uint16Array(0) };
+
+/**
+ * Lay the ring mesh of solid s (n rings): the footprint outline (its convex hull, the
+ * original base for a pyramid) cut into about 2n spokes, its corners among them; the
+ * centre is the peak if that is inside, else the outline's middle. Two triangles per cell
+ * (the innermost band one, the other degenerate), six indices per cell, sector by sector.
+ */
+function ringMesh(s: ReliefSolid, faces: ReliefFace[], n: number) {
+    const hx = s.hx, hy = s.hy, m = hx.length;
+    // the centre
+    let px = 0, py = 0, pz = -Infinity;
+    for (const f of faces)
+        for (let i = 0; i < f.xs.length; i++) {
+            const z = zAt(f, i);
+            if (z > pz) [pz, px, py] = [z, f.xs[i], f.ys[i]];
+        }
+    let cx = hx.reduce((a, b) => a + b, 0) / m, cy = hy.reduce((a, b) => a + b, 0) / m;
+    const onEdge = hx.some((_, i) => {
+        const j = (i + 1) % m, dx = hx[j] - hx[i], dy = hy[j] - hy[i];
+        return Math.abs(dx * (py - hy[i]) - dy * (px - hx[i])) / (Math.hypot(dx, dy) || 1) < 1;
+    });
+    if (inConvex(hx, hy, px, py) && !onEdge) [cx, cy] = [px, py];
+    // the spokes: each edge cut in proportion to its length
+    let perim = 0;
+    for (let i = 0; i < m; i++) perim += Math.hypot(hx[(i + 1) % m] - hx[i], hy[(i + 1) % m] - hy[i]);
+    const bx: number[] = [], by: number[] = [];
+    for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m;
+        const cuts = Math.max(1, Math.round((2 * n * Math.hypot(hx[j] - hx[i], hy[j] - hy[i])) / perim));
+        for (let c = 0; c < cuts; c++) {
+            bx.push(hx[i] + ((hx[j] - hx[i]) * c) / cuts);
+            by.push(hy[i] + ((hy[j] - hy[i]) * c) / cuts);
+        }
+    }
+    const S = bx.length, V = 1 + n * S;
+    const mx = new Float32Array(V), my = new Float32Array(V);
+    mx[0] = cx;
+    my[0] = cy;
+    for (let i = 1; i <= n; i++)
+        for (let a = 0; a < S; a++) {
+            mx[1 + (i - 1) * S + a] = cx + ((bx[a] - cx) * i) / n;
+            my[1 + (i - 1) * S + a] = cy + ((by[a] - cy) * i) / n;
+        }
+    const at = (i: number, a: number) => (i === 0 ? 0 : 1 + (i - 1) * S + (a % S));
+    const tri = new Uint16Array(S * n * 6);
+    for (let a = 0, t = 0; a < S; a++)
+        for (let i = 0; i < n; i++, t += 6) {
+            const A = at(i, a), B = at(i, a + 1), C = at(i + 1, a + 1), D = at(i + 1, a);
+            tri.set([A, D, C], t);
+            tri.set(i === 0 ? [0, 0, 0] : [A, C, B], t + 3);
+        }
+    Object.assign(s, { n, S, cx, cy, bx: Float32Array.from(bx), by: Float32Array.from(by), mx, my, H: new Float32Array(V), tri });
+}
+
+/** Barycentric weights of (x, y) in triangle p q r, or null if it is degenerate. */
+function bary(px: number, py: number, qx: number, qy: number, rx: number, ry: number, x: number, y: number): [number, number, number] | null {
+    const d = (qy - ry) * (px - rx) + (rx - qx) * (py - ry);
+    if (Math.abs(d) < 1e-9) return null;
+    const a = ((qy - ry) * (x - rx) + (rx - qx) * (y - ry)) / d;
+    const b = ((ry - py) * (x - rx) + (px - rx) * (y - ry)) / d;
+    return [a, b, 1 - a - b];
 }
 
 /** The colour of a surface triangle with normal (nx, ny, nz) (any winding): the solid's split. */

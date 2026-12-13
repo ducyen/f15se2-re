@@ -300,19 +300,19 @@ export function terrainShapeFaces(idx: number): { faces: ModelFace[]; vertices: 
  * axes, its grid's units): its surface triangles that face the eye, far to near.
  */
 function drawRelief(s: ReliefSolid, pos: number[], P: number[]): void {
-    const k = s.k, n = s.n, r = n + 1;
+    const k = s.k;
     const eye = eyeOf(cam, P); // model axes: x, up, -north
     const ex = eye[0], ey = -eye[2], ez = eye[1];
     const loc: number[][] = [], camv: number[][] = [];
-    for (let j = 0; j <= n; j++)
-        for (let i = 0; i <= n; i++) {
-            const x = (s.x0 + ((s.x1 - s.x0) * i) / n - s.x) / k, y = (s.y0 + ((s.y1 - s.y0) * j) / n - s.y) / k, z = (s.H[j * r + i] - s.z) / k;
-            loc.push([x, y, z]);
-            const v = mulVecRaw([x, z, -y], cam);
-            camv.push([v[0] + P[0], v[1] + P[1], v[2] + P[2]]);
-        }
+    for (let q = 0; q < s.H.length; q++) {
+        const x = (s.mx[q] - s.x) / k, y = (s.my[q] - s.y) / k, z = (s.H[q] - s.z) / k;
+        loc.push([x, y, z]);
+        const v = mulVecRaw([x, z, -y], cam);
+        camv.push([v[0] + P[0], v[1] + P[1], v[2] + P[2]]);
+    }
     const tris: { v: number[]; color: number; depth: number }[] = [];
     const tri = (a: number, b: number, c: number) => {
+        if (a === b || b === c || a === c) return;
         if (s.H[a] <= 0 && s.H[b] <= 0 && s.H[c] <= 0) return;
         const A = loc[a], B = loc[b], C = loc[c];
         const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
@@ -321,12 +321,7 @@ function drawRelief(s: ReliefSolid, pos: number[], P: number[]): void {
         if (nx * (ex - A[0]) + ny * (ey - A[1]) + nz * (ez - A[2]) <= 0) return; // its back
         tris.push({ v: [a, b, c], color: reliefColor(s, nx, ny, nz), depth: camv[a][2] + camv[b][2] + camv[c][2] });
     };
-    for (let j = 0; j < n; j++)
-        for (let i = 0; i < n; i++) {
-            const q = j * r + i;
-            tri(q, q + 1, q + r);
-            tri(q + r + 1, q + r, q + 1);
-        }
+    for (let t = 0; t < s.tri.length; t += 3) tri(s.tri[t], s.tri[t + 1], s.tri[t + 2]);
     tris.sort((a, b) => b.depth - a.depth);
     const colors = ru16(COLOR_TABLE_PTR);
     for (const t of tris) {
