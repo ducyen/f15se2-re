@@ -9,7 +9,9 @@
  *   - faces whose plane points up, filled in display-list order, colour 0xff skipped.
  */
 import type { GridFile, ShapeFile, TileFile } from '../../data/formats';
-import { decodeShape, orderRuns, selectLod, type MeshBody, type Prim, type Shape } from '../../model/shape';
+import { decodeShape, orderRuns, selectLod, type MeshBody, type Prim, type Shape, type ShapeBody, type ShapeNode } from '../../model/shape';
+import { isRiverLineBody, RIVER_COLOR_F15 } from '../../render/rivers';
+import { isRoadBody } from '../../render/roads';
 import { LOD_GRID_DIM, LOD_SCALE, TerrainGrid, TILE_SIZE } from '../../world/terrain';
 
 const MAP_TILE_LOD_TABLE = [3, 4, 2, 3, 4];
@@ -155,3 +157,68 @@ class Raster {
         if (!drew) this.line(segs[0], segs[1], segs[2], segs[3], c);
     }
 }
+
+/** Line segments in map units (x east, y south from the map's top-left), four numbers each, by the grid that draws them. */
+export interface TerrainLines {
+    rivers: { lod: number; segs: number[] }[];
+    roads: { lod: number; segs: number[] }[];
+}
+
+/**
+ * The rivers and roads of a theater as lines (not drawn by the tactical map): the line
+ * shapes on the ground of the LOD 1-3 grids, rivers in colour 9 (rivers.ts), roads the
+ * 2048-unit road network pieces (roads.ts). Such shapes keep their lines in the far branch
+ * (the near one is empty, the LOD 1 polygons take over), so every leaf is looked at.
+ */
+export function terrainLines(src: TerrainSources): TerrainLines {
+    const terrain = new TerrainGrid(src.grid, src.tiles, src.theater);
+    const kinds = new Map<number, { river: MeshBody | null; road: MeshBody | null }>();
+    const kindOf = (i: number) => {
+        let k = kinds.get(i);
+        if (!k) {
+            k = { river: null, road: null };
+            try {
+                const s = i < src.shapes.offsets.length ? decodeShape(src.shapes, i) : null;
+                for (const b of s ? leaves(s.root) : []) {
+                    if (b.kind !== 'mesh') continue;
+                    if (!k.river && isRiverLineBody(b, RIVER_COLOR_F15)) k.river = b;
+                    else if (!k.road && isRoadBody(b)) k.road = b;
+                }
+            } catch {
+                /* not a shape */
+            }
+            kinds.set(i, k);
+        }
+        return k;
+    };
+    const out: TerrainLines = { rivers: [], roads: [] };
+    for (const lod of [1, 2, 3]) {
+        const per = LOD_SCALE[lod] / 32; // map units per LOD unit
+        const rivers: number[] = [], roads: number[] = [];
+        const dim = LOD_GRID_DIM[lod];
+        for (let row = 0; row < dim; row++)
+            for (let col = 0; col < dim; col++) {
+                const cell = terrain.cell(lod, col, row);
+                if (cell < 0) continue;
+                for (const e of src.tiles[lod]?.[cell] ?? []) {
+                    if (e.z !== 0) continue;
+                    const k = kindOf(e.shape);
+                    const ox = col * TILE_SIZE + TILE_SIZE / 2 + e.x, oy = row * TILE_SIZE + TILE_SIZE / 2 + e.y;
+                    for (const [body, segs] of [[k.river, rivers], [k.road, roads]] as const) {
+                        if (!body) continue;
+                        for (const p of body.prims as Prim[]) {
+                            if (p.type !== 'line') continue;
+                            const ed = body.edges[p.edge];
+                            const a = body.vertices[ed.a], b = body.vertices[ed.b];
+                            segs.push((ox + a.x) * per, 0x8000 - (oy + a.y) * per, (ox + b.x) * per, 0x8000 - (oy + b.y) * per);
+                        }
+                    }
+                }
+            }
+        if (rivers.length) out.rivers.push({ lod, segs: rivers });
+        if (roads.length) out.roads.push({ lod, segs: roads });
+    }
+    return out;
+}
+
+const leaves = (n: ShapeNode): ShapeBody[] => (n.kind === 'lod' ? [...leaves(n.near), ...leaves(n.far)] : [n]);

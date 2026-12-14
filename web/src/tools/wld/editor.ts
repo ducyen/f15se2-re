@@ -32,7 +32,7 @@ import {
 } from '../../data/wld';
 import { buildPalette } from '../../render/palette';
 import { D as SD } from '../../start/stdata.generated';
-import { renderTerrain } from './terrainImage';
+import { renderTerrain, terrainLines, type TerrainLines } from './terrainImage';
 
 /** Same prefix main.ts restores game files from. */
 const SAVE_PREFIX = 'f15se2.file.';
@@ -100,6 +100,7 @@ let selCell = -1;
 let tab = 'objects';
 const view = { scale: 0, x: 0, y: 0 }; // px per map unit, map coords of the canvas' top-left corner
 const terrainCache = new Map<string, HTMLCanvasElement | null>();
+const linesCache = new Map<string, TerrainLines | null>();
 let measure: { x0: number; y0: number; x1: number; y1: number } | null = null;
 let cursor: { x: number; y: number } | null = null;
 
@@ -155,6 +156,7 @@ function loadTheater(t: Theater, preferSaved = true) {
 function useFiles(f: GameFiles) {
     files = f;
     terrainCache.clear();
+    linesCache.clear();
     $('pick-label').hidden = true;
     loadTheater(THEATERS.find(t => f.has(t.world)) ?? THEATERS[0]);
 }
@@ -239,6 +241,57 @@ $('undo').addEventListener('click', () => undo(undoStack, redoStack));
 $('redo').addEventListener('click', () => undo(redoStack, undoStack));
 
 // ------------------------------------------------------------------ terrain
+/** The theater's rivers and roads (see terrainLines), or null without its files. */
+function linesFor(t: Theater): TerrainLines | null {
+    if (!files) return null;
+    if (linesCache.has(t.region)) return linesCache.get(t.region)!;
+    let l: TerrainLines | null = null;
+    try {
+        l = terrainLines({
+            shapes: parse3D3(files.get(t.region + '.3D3')),
+            grid: parse3DG(files.get(t.region + '.3DG')),
+            tiles: parse3DT(files.get(t.region + '.3DT')),
+            theater: t.index
+        });
+    } catch (e) {
+        console.warn(`No rivers or roads for ${t.name}:`, e);
+    }
+    linesCache.set(t.region, l);
+    return l;
+}
+
+/** Map-unit segments as one path: stroked twice, a dark casing under the colour. */
+function strokeSegs(lists: number[][], color: string, width: number) {
+    ctx.beginPath();
+    for (const segs of lists)
+        for (let i = 0; i < segs.length; i += 4) {
+            const [ax, ay] = toScreen(segs[i], segs[i + 1]);
+            const [bx, by] = toScreen(segs[i + 2], segs[i + 3]);
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(bx, by);
+        }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#0006';
+    ctx.lineWidth = width + 2;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+}
+
+function drawLines(l: TerrainLines) {
+    // wider as the map grows: about 30 m of road, 60 m of river, at least a pixel and a half
+    const w = (m: number) => Math.max(1.5, Math.min(6, m * view.scale * (UNITS_PER_KM / 1000)));
+    if (layer('l-rivers') && l.rivers.length) {
+        // the LOD 2 and 3 grids draw the same rivers; the finer is enough
+        const finest = l.rivers.reduce((a, b) => (b.lod < a.lod ? b : a));
+        strokeSegs([finest.segs], '#4cf', w(60));
+    }
+    if (layer('l-roads')) strokeSegs(l.roads.map(r => r.segs), '#f2eee0', w(30));
+}
+
 function terrainFor(t: Theater): HTMLCanvasElement | null {
     if (!files) return null;
     if (terrainCache.has(t.region)) return terrainCache.get(t.region)!;
@@ -326,6 +379,10 @@ function drawNow() {
     if (terrain) {
         ctx.imageSmoothingEnabled = view.scale * MAP_SIZE < terrain.width;
         ctx.drawImage(terrain, x0, y0, side, side);
+    }
+    if (layer('l-rivers') || layer('l-roads')) {
+        const lines = linesFor(theater);
+        if (lines) drawLines(lines);
     }
     const cell = GRID_CELL * view.scale;
     if (wld && (layer('l-cells') || tab === 'cells')) {
@@ -481,7 +538,7 @@ function updateStatus() {
 }
 
 new ResizeObserver(() => (view.scale ? draw() : fitView())).observe(canvas);
-for (const id of ['l-terrain', 'l-grid', 'l-cells', 'l-labels']) $(id).addEventListener('change', draw);
+for (const id of ['l-terrain', 'l-rivers', 'l-roads', 'l-grid', 'l-cells', 'l-labels']) $(id).addEventListener('change', draw);
 
 // ------------------------------------------------------------------ mouse
 function hitObject(sx: number, sy: number): number {
